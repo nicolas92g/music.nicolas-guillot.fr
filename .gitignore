@@ -4,3 +4,9 @@
 # IDE et réglages locaux
 /.idea/
 /.claude/settings.local.json
+
+# Secrets locaux
+/.env
+
+# Dataset
+/songs/*
