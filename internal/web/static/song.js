@@ -1,31 +1,69 @@
-// Page chanson : boutons de transposition. Sans JavaScript, la page reste
-// lisible et les boutons restent masqués.
-import { detectNotation, normalizeOffset, transposeChord } from "./transpose.js";
+// Page chanson : transposition et choix de la notation des accords. Sans
+// JavaScript, la page reste lisible (accords en notation américaine, telle que
+// stockée) et le bloc de commandes reste masqué.
+//
+// Pour chaque accord on enchaîne : original (data-chord) -> transposition ->
+// traduction. On repart toujours de l'original : aucune dérive possible.
+import { normalizeOffset, transposeChord, transposeKey, translateChord, translateKey } from "./transpose.js";
+
+const STORAGE_KEY = "partitions.notation";
+const DEFAULT_NOTATION = "fr";
+
+// Le choix est mémorisé dans le navigateur ; si le stockage est indisponible
+// (navigation privée, par exemple), il est simplement conservé pour la page.
+function loadNotation() {
+  try {
+    const v = localStorage.getItem(STORAGE_KEY);
+    if (v === "fr" || v === "us") return v;
+  } catch {
+    /* stockage indisponible */
+  }
+  return DEFAULT_NOTATION;
+}
+
+function saveNotation(value) {
+  try {
+    localStorage.setItem(STORAGE_KEY, value);
+  } catch {
+    /* stockage indisponible */
+  }
+}
 
 const panel = document.querySelector(".transpose");
 if (panel) {
   const chords = document.querySelectorAll("[data-chord]");
   const key = document.querySelector("[data-key]");
+  const keyName = key ? key.dataset.key : null;
   const display = panel.querySelector(".offset");
-  // Notation (française ou anglo-saxonne) décidée une fois pour la chanson.
-  const notation = detectNotation([...chords].map((el) => el.dataset.chord).concat(key ? [key.dataset.key] : []));
+  const notationButtons = panel.querySelectorAll("button[data-notation]");
   let offset = 0;
+  let notation = loadNotation();
 
-  // Toujours recalculer depuis l'accord d'origine (data-chord), jamais depuis
-  // l'affichage courant : aucune dérive, et la notation bémol est conservée.
   const apply = () => {
-    for (const el of chords) el.textContent = transposeChord(el.dataset.chord, offset, notation);
-    if (key) key.textContent = transposeChord(key.dataset.key, offset, notation);
+    for (const el of chords) {
+      el.textContent = translateChord(transposeChord(el.dataset.chord, offset, keyName), notation);
+    }
+    if (key) key.textContent = translateKey(transposeKey(keyName, offset), notation);
     display.textContent = offset === 0 ? "" : (offset > 0 ? "+" : "−") + Math.abs(offset);
+    for (const b of notationButtons) b.setAttribute("aria-pressed", String(b.dataset.notation === notation));
   };
 
   panel.addEventListener("click", (e) => {
-    const btn = e.target.closest("button[data-step]");
-    if (!btn) return;
-    const step = Number(btn.dataset.step);
-    offset = step === 0 ? 0 : normalizeOffset(offset + step);
-    apply();
+    const step = e.target.closest("button[data-step]");
+    if (step) {
+      const n = Number(step.dataset.step);
+      offset = n === 0 ? 0 : normalizeOffset(offset + n);
+      apply();
+      return;
+    }
+    const choice = e.target.closest("button[data-notation]");
+    if (choice) {
+      notation = choice.dataset.notation;
+      saveNotation(notation);
+      apply();
+    }
   });
 
+  apply();
   panel.hidden = false;
 }

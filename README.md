@@ -4,6 +4,7 @@ Petit site web pour consulter des partitions de guitare (paroles + accords). Il 
 
 - Accords affichés au-dessus des paroles, y compris sur téléphone
 - Transposition par demi-tons dans le navigateur, avec le capo affiché à titre informatif
+- Accords affichés au choix en notation française (Do, Ré, Mi…) ou américaine (C, D, E…)
 - Navigation par artiste et par style
 
 ## Format des partitions
@@ -15,7 +16,8 @@ Chaque chanson est un fichier texte [ChordPro](https://www.chordpro.org/) d'exte
 {artist: Artiste Exemple}
 {meta: style folk}                un style par ligne, plusieurs possibles
 {capo: 2}                         affiché « Capo 2 », ne modifie pas les accords
-{key: A}                          tonalité affichée, suit la transposition
+{key: A}                          tonalité (« Am » pour mineur), suit la transposition ;
+                                  la déclarer améliore le choix dièses/bémols
 
 {start_of_grid: Intro}            accords seuls ; « . » prolonge l'accord
 | G . . . | Em . . . | x2
@@ -35,7 +37,10 @@ Chaque chanson est un fichier texte [ChordPro](https://www.chordpro.org/) d'exte
 ```
 
 - Un accord `[X]` tombe sur la lettre qui le suit. Une ligne sans crochets contient des paroles seules.
-- Les accords s'écrivent en notation anglo-saxonne (`[Gm]`, `[Bb]`, `[C/G]`) ou française (`[Solm]`, `[Sib]`, `[Dom(sol)]`, `[Do/Mi]`). La notation est détectée pour toute la chanson, et la transposition la conserve : `Solm` +2 donne `Lam`.
+- **Les accords s'écrivent toujours en notation américaine** dans les fichiers : `[Gm]`, `[Bb]`, `[F#m7]`, `[C/E]` (basse après une barre oblique). Le français n'est qu'un affichage : bouton **FR / US** sur la page chanson, français par défaut, choix mémorisé dans le navigateur. Sans JavaScript, les accords s'affichent en américain.
+- Un accord = une note (`A` à `G`, avec `#` ou `b`) + un suffixe + une basse facultative. Le suffixe est limité à `m`, `min`, `maj`, `M`, `dim`, `aug`, `sus`, `add`, `+`, `-`, `°`, `ø`, des chiffres, `#`, `b`, des parenthèses et des virgules (`Gm7b5`, `Csus4`, `Bb4-3`, `A7(b9,#11)`). `[N.C.]` (silence) est le seul contenu accepté qui ne soit pas un accord ; il n'est jamais transposé.
+- Tout autre contenu est un **accord invalide** (`[Solm]`, `[Fa]`, `[C6/9]`, `[Gm(f)]`…) : la chanson reste affichée, l'accord apparaît en rouge, inchangé, et le serveur écrit un avertissement (fichier + accord) dans son journal.
+- Transposition : l'accord est d'abord transposé, puis traduit. Les notes altérées suivent la tonalité d'arrivée si `{key}` est déclarée (bémols pour F, Bb, Eb, Ab, Db et D, G, C, F, Bb, Eb mineurs ; dièses sinon). Sans `{key}`, une table fixe s'applique : majeurs Db Eb F# Ab Bb, mineurs C#m Ebm F#m G#m Bbm (A +1 donne donc Bb, Dm +1 donne Ebm). Le capo n'est jamais modifié.
 - Les directives inconnues sont ignorées. Un fichier sans titre est ignoré et signalé dans le journal du serveur.
 - Les chansons sans artiste sont rangées sous « Artiste inconnu », celles sans style sous « Sans style ».
 - Un fichier ajouté ou modifié à la main n'est pris en compte qu'après un redémarrage du serveur.

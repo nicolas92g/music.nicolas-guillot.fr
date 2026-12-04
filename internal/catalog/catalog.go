@@ -64,10 +64,23 @@ func Load(dir string, log *slog.Logger) (*Catalog, error) {
 			continue
 		}
 		song.ID = strings.TrimSuffix(e.Name(), ext)
+		warnInvalidChords(log, path, song)
 		c.byID[song.ID] = song
 	}
 	c.rebuild()
 	return c, nil
+}
+
+// warnInvalidChords journalise un avertissement par accord invalide (et un
+// pour la tonalité). La chanson est conservée : l'accord invalide sera
+// affiché tel quel et signalé sur la page.
+func warnInvalidChords(log *slog.Logger, path string, song *chordpro.Song) {
+	for _, chord := range song.InvalidChords() {
+		log.Warn("accord invalide", "fichier", path, "accord", chord)
+	}
+	if song.KeyInvalid() {
+		log.Warn("tonalité invalide", "fichier", path, "tonalité", song.Key)
+	}
 }
 
 func parseFile(path string) (*chordpro.Song, error) {

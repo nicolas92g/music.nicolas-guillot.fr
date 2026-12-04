@@ -1,0 +1,21 @@
+{
+  "commentaire": "Jeu de cas partagé par les tests Go (internal/chordpro) et JavaScript (internal/web/jstest) : les deux analyseurs d'accords doivent accepter et rejeter exactement les mêmes écritures.",
+  "chords": [
+    "C", "G", "Am", "F#m7", "Bb", "Eb6", "C#", "Ab",
+    "Gm7b5", "Csus4", "Dsus2", "Fadd9", "Cmaj7", "CM7", "Cmin7",
+    "Bdim", "Caug", "C+", "C°", "Bø", "Bb4-3", "F4-3", "G7b9", "E7#9",
+    "Cm6", "Dm(add9)", "A7(b9,#11)",
+    "C/E", "Cm/G", "F#m7/C#", "Bb/D", "D/F#"
+  ],
+  "silence": ["N.C."],
+  "invalid": [
+    "Solm", "Rém", "Dom", "Do", "Fa", "Fam", "Fa4-3", "Sib", "Mib", "Lab", "La", "Mi", "Si", "Sol", "Ré",
+    "Solm(fa)", "Dom(sol)", "Gm(f)",
+    "C6/9", "C/", "C/H", "Cmaj7/9",
+    "Gx#", "H7", "am", "g", "x", "%", "NC", "N.C", "n.c.", ""
+  ],
+  "keys": {
+    "valid": ["C", "G", "Am", "F#m", "Bb", "Ebm", "C#"],
+    "invalid": ["Sol", "Dom", "H", "Am7", "G/B", "g", ""]
+  }
+}

@@ -1,64 +1,69 @@
-// Transposition d'accords : logique pure, sans accès au DOM, testable avec
-// `node --test`. Deux notations : anglo-saxonne (C D E…) et française
-// (Do Ré Mi…), détectée une fois pour toute la chanson.
+// Accords : analyse, transposition et traduction. Logique pure, sans accès au
+// DOM, testable avec `node --test`.
+//
+// Les fichiers n'utilisent qu'une notation, la notation américaine (« Gm »,
+// « Bb4-3 », « C/E »). Pour afficher un accord, on enchaîne toujours trois
+// étapes, dans cet ordre :
+//
+//   1. analyser l'accord canonique   (parseChord)
+//   2. le TRANSPOSER                 (transposeChord, toujours depuis l'original)
+//   3. le TRADUIRE                   (translateChord : américain ou français)
+//
+// La grammaire est écrite aussi en Go (internal/chordpro/chord.go) ; les deux
+// sont vérifiées par testdata/chords.json.
 
-const NOTATIONS = {
-  en: {
-    root: /^([A-G])([#b]?)/,
-    pitch: { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 },
-    sharps: ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"],
-    flats: ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"],
-  },
-  fr: {
-    root: /^(Do|Ré|Re|Mi|Fa|Sol|La|Si)([#b]?)/,
-    pitch: { Do: 0, "Ré": 2, Re: 2, Mi: 4, Fa: 5, Sol: 7, La: 9, Si: 11 },
-    sharps: ["Do", "Do#", "Ré", "Ré#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si"],
-    flats: ["Do", "Réb", "Ré", "Mib", "Mi", "Fa", "Solb", "Sol", "Lab", "La", "Sib", "Si"],
-  },
-};
+const PITCH = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
-// Un accord ne pouvant être que français : Ré, Mi, Sol, La, Si, ou Do / Fa
-// suivis d'une altération, de « m », d'un caractère autre qu'une minuscule,
-// ou de rien (« Fadd9 » et « Faug » restent anglo-saxons).
-const FRENCH_ONLY = /^(?:Ré|Re|Mi|Sol|La|Si|(?:Do|Fa)(?:[#bm]|[^a-z]|$))/;
+// Une note, un suffixe à vocabulaire fermé (jamais de notes : seulement des
+// intervalles), une basse « /note » facultative. Le vocabulaire fermé rejette
+// « Fa », « Dom », « Solm »… au lieu de les lire comme F + « a » ou D + « om ».
+const CHORD = /^([A-G])([#b]?)((?:min|maj|dim|aug|sus|add|m|M|\+|-|°|ø|[0-9]|#|b|\(|\)|,)*)(?:\/([A-G])([#b]?))?$/u;
+const KEY = /^([A-G])([#b]?)(m?)$/u;
 
-/** Renvoie "fr" si au moins un accord est sans ambiguïté français, sinon "en". */
-export function detectNotation(chords) {
-  for (const c of chords) if (c && FRENCH_ONLY.test(c)) return "fr";
-  return "en";
-}
+// Écriture d'une hauteur (0 à 11).
+// - Avec une tonalité : famille dièses ou bémols de la tonalité d'arrivée.
+const SHARPS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const FLATS = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+// - Sans tonalité : table fixe, par accord majeur ou mineur.
+const MAJOR_TABLE = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+const MINOR_TABLE = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "G#", "A", "Bb", "B"];
 
-function toPitch(n, name, accidental) {
-  let p = n.pitch[name] ?? n.pitch[name[0].toUpperCase() + name.slice(1).toLowerCase()];
+// Tonalités à bémols, par hauteur de la tonique : F Bb Eb Ab Db en majeur,
+// D G C F Bb Eb en mineur. Toute autre tonalité, F# majeur compris, est à dièses.
+const FLAT_MAJOR_KEYS = new Set([5, 10, 3, 8, 1]);
+const FLAT_MINOR_KEYS = new Set([2, 7, 0, 5, 10, 3]);
+
+const FRENCH = { C: "Do", D: "Ré", E: "Mi", F: "Fa", G: "Sol", A: "La", B: "Si" };
+
+function pitchOf(letter, accidental) {
+  let p = PITCH[letter];
   if (accidental === "#") p += 1;
   if (accidental === "b") p -= 1;
   return (p + 12) % 12;
 }
 
 /**
- * Analyse un accord en { root, flat, rest, bass, bassStyle }. La basse peut
- * s'écrire « /E » ou « (e) » (« Dom(sol) »). Renvoie null si l'accord ne
- * commence pas par une note de la notation donnée.
+ * Analyse un accord canonique en { root, suffix, minor, bass } (hauteurs 0 à
+ * 11, `bass` à null s'il n'y en a pas). Renvoie null pour tout ce qui n'est
+ * pas un accord : « N.C. », une écriture invalide, une écriture française.
  */
-export function parseChord(chord, notation = "en") {
-  const n = NOTATIONS[notation];
-  const m = n.root.exec(chord);
+export function parseChord(chord) {
+  const m = CHORD.exec(chord);
   if (!m) return null;
-  let rest = chord.slice(m[0].length);
-  let flat = m[2] === "b";
-  let bass = null;
-  let bassStyle = null;
-  const names = Object.keys(n.pitch).join("|");
-  const slash = new RegExp(`/(${names})([#b]?)$`, "u").exec(rest);
-  const paren = new RegExp(`\\((${names})([#b]?)\\)$`, "iu").exec(rest);
-  const b = slash || paren;
-  if (b) {
-    bass = toPitch(n, b[1], b[2]);
-    bassStyle = slash ? "/" : "()";
-    flat = flat || b[2] === "b";
-    rest = rest.slice(0, b.index);
-  }
-  return { root: toPitch(n, m[1], m[2]), flat, rest, bass, bassStyle };
+  const suffix = m[3];
+  return {
+    root: pitchOf(m[1], m[2]),
+    suffix,
+    // Mineur : le suffixe commence par « m » sans être « maj » (« min » compris).
+    minor: suffix.startsWith("m") && !suffix.startsWith("maj"),
+    bass: m[4] ? pitchOf(m[4], m[5]) : null,
+  };
+}
+
+/** Analyse une tonalité canonique en { pitch, minor }, ou null. */
+export function parseKey(key) {
+  const m = KEY.exec(key);
+  return m ? { pitch: pitchOf(m[1], m[2]), minor: m[3] === "m" } : null;
 }
 
 /** Ramène un décalage dans l'intervalle -11..+11 (un tour complet donne 0). */
@@ -67,21 +72,74 @@ export function normalizeOffset(n) {
   return r === 0 ? 0 : r; // évite -0
 }
 
+function isFlatKey(pitch, minor) {
+  return (minor ? FLAT_MINOR_KEYS : FLAT_MAJOR_KEYS).has(pitch);
+}
+
+/** Écriture de la tonalité d'arrivée : table fixe selon le mode. */
+function keyName(pitch, minor) {
+  return minor ? MINOR_TABLE[pitch] + "m" : MAJOR_TABLE[pitch];
+}
+
 /**
- * Transpose un accord de `steps` demi-tons, dans la notation donnée. Un
- * accord écrit avec un bémol reste en bémols, tout autre accord passe en
- * dièses. Un accord non reconnu (« N.C. », « x »…) est renvoyé tel quel.
+ * Transpose un accord canonique de `steps` demi-tons et le renvoie en
+ * notation canonique. Les notes altérées s'écrivent :
+ * - si `key` (la tonalité déclarée) est valide : avec des bémols si la
+ *   tonalité d'arrivée est à bémols, avec des dièses sinon ;
+ * - sinon : selon la table fixe (majeurs Db Eb F# Ab Bb, mineurs C#m Ebm F#m
+ *   G#m Bbm, basse selon la table des majeurs).
+ * À décalage nul, ou pour ce qui n'est pas un accord (« N.C. », écriture
+ * invalide), l'écriture d'origine est renvoyée telle quelle.
  */
-export function transposeChord(chord, steps, notation = "en") {
+export function transposeChord(chord, steps, key = null) {
   const s = normalizeOffset(steps);
   if (s === 0) return chord;
-  const c = parseChord(chord, notation);
+  const c = parseChord(chord);
   if (!c) return chord;
-  const n = NOTATIONS[notation];
-  const names = c.flat ? n.flats : n.sharps;
-  const shift = (p) => names[(p + s + 12) % 12];
-  let out = shift(c.root) + c.rest;
-  if (c.bassStyle === "/") out += "/" + shift(c.bass);
-  if (c.bassStyle === "()") out += "(" + shift(c.bass).toLowerCase() + ")";
+  const k = key ? parseKey(key) : null;
+  let rootNames = c.minor ? MINOR_TABLE : MAJOR_TABLE;
+  let bassNames = MAJOR_TABLE;
+  if (k) {
+    const flat = isFlatKey((k.pitch + s + 12) % 12, k.minor);
+    rootNames = bassNames = flat ? FLATS : SHARPS;
+  }
+  let out = rootNames[(c.root + s + 12) % 12] + c.suffix;
+  if (c.bass !== null) out += "/" + bassNames[(c.bass + s + 12) % 12];
   return out;
+}
+
+/** Transpose une tonalité canonique ; une tonalité invalide est renvoyée telle quelle. */
+export function transposeKey(key, steps) {
+  const s = normalizeOffset(steps);
+  if (s === 0) return key;
+  const k = parseKey(key);
+  if (!k) return key;
+  return keyName((k.pitch + s + 12) % 12, k.minor);
+}
+
+// --- Traduction ------------------------------------------------------------------
+
+function frenchNote(name) {
+  return FRENCH[name[0]] + name.slice(1);
+}
+
+/**
+ * Traduit un accord canonique dans la notation d'affichage : "us" (inchangé)
+ * ou "fr" (Do, Ré, Mi, Fa, Sol, La, Si ; suffixe conservé, mineur en « m »
+ * collé, basse « /Sol »). Ce qui n'est pas un accord est renvoyé tel quel.
+ */
+export function translateChord(chord, notation) {
+  if (notation !== "fr") return chord;
+  const m = CHORD.exec(chord);
+  if (!m) return chord;
+  let out = frenchNote(m[1] + m[2]) + m[3];
+  if (m[4]) out += "/" + frenchNote(m[4] + m[5]);
+  return out;
+}
+
+/** Traduit une tonalité canonique (« F#m » donne « Fa#m » en français). */
+export function translateKey(key, notation) {
+  if (notation !== "fr") return key;
+  const m = KEY.exec(key);
+  return m ? frenchNote(m[1] + m[2]) + m[3] : key;
 }

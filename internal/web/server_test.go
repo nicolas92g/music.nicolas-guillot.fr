@@ -229,3 +229,36 @@ func TestRessourcesStatiques(t *testing.T) {
 		}
 	}
 }
+
+// --- Accords invalides -------------------------------------------------------
+
+func TestAccordInvalideSignaleSansDataChord(t *testing.T) {
+	s := newTestServer(t, map[string]string{
+		"faute.cho": "{title: Faute}\n{key: Sol}\n[Gm]Un [Solm]deux [N.C.]trois\n{start_of_grid: Intro}\n| G . . . | Fa . . . |\n{end_of_grid}\n",
+	})
+	code, body := get(t, s, "/chanson/faute")
+	if code != http.StatusOK {
+		t.Fatalf("la chanson doit rester affichée, statut %d", code)
+	}
+	// Les accords invalides (paroles, grille, tonalité) sont signalés et
+	// n'ont pas de data-chord / data-key : ils échappent à la transposition.
+	mustContain(t, body,
+		`<span class="c invalid" title="Accord invalide">Solm</span>`,
+		`<span class="c invalid" title="Accord invalide">Fa</span>`,
+		`<span class="key invalid" title="Tonalité invalide">Sol</span>`,
+		`data-chord="Gm"`, `data-chord="G"`, `data-chord="N.C."`,
+	)
+	for _, bad := range []string{`data-chord="Solm"`, `data-chord="Fa"`, `data-key="Sol"`} {
+		if strings.Contains(body, bad) {
+			t.Errorf("la page ne doit pas contenir %s", bad)
+		}
+	}
+}
+
+func TestChansonValideSansMarquageInvalide(t *testing.T) {
+	s := newTestServer(t, sample)
+	_, body := get(t, s, "/chanson/avec-capo")
+	if strings.Contains(body, "invalid") {
+		t.Error("une chanson valide ne doit contenir aucun marquage d'accord invalide")
+	}
+}

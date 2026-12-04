@@ -209,8 +209,34 @@ func TestPartitionsDuDepot(t *testing.T) {
 	if real.Len() != len(files) {
 		t.Errorf("%d fichiers .cho mais %d chansons chargées ; journal :\n%s", len(files), real.Len(), logs.String())
 	}
+	if strings.Contains(logs.String(), "invalide") {
+		t.Errorf("les partitions du dépôt ne doivent produire aucun avertissement :\n%s", logs.String())
+	}
 	g, ok := real.Artist("artiste-exemple")
 	if !ok || len(g.Songs) != 2 {
 		t.Errorf("« Artiste Exemple » et « artiste exemple » doivent être regroupés : %+v", g)
+	}
+}
+
+// --- Accords invalides -------------------------------------------------------
+
+func TestAccordsInvalidesJournalisesSansPerdreLaChanson(t *testing.T) {
+	c, logs := load(t, map[string]string{
+		"essai.cho": "{title: Essai}\n{key: Sol}\n[Gm]Un [Gx#]deux [Solm]trois [N.C.]quatre\n",
+		"ok.cho":    "{title: Ok}\n[G]Un [C/E]deux\n",
+	})
+	if c.Len() != 2 {
+		t.Fatalf("les deux chansons doivent rester chargées, obtenu %d", c.Len())
+	}
+	for _, want := range []string{"essai.cho", "Gx#", "Solm", "tonalité invalide"} {
+		if !strings.Contains(logs, want) {
+			t.Errorf("le journal devrait mentionner %q :\n%s", want, logs)
+		}
+	}
+	if n := strings.Count(logs, "accord invalide"); n != 2 {
+		t.Errorf("deux avertissements d'accord attendus, obtenu %d :\n%s", n, logs)
+	}
+	if strings.Contains(logs, "ok.cho") {
+		t.Errorf("la chanson valide ne doit produire aucun avertissement :\n%s", logs)
 	}
 }

@@ -9,6 +9,8 @@
   --accent-soft: #f6e9e2;
   --chorus-bg: #f3f1ec;
   --link: #1f5f8b;
+  --invalid-fg: #8f0d1c;  /* accord invalide */
+  --invalid-bg: #fbd5d9;
   --lyric-size: 1.05rem;
   --row: 1.4;             /* hauteur d'une rangée accord ou paroles */
   color-scheme: light dark;
@@ -24,6 +26,8 @@
     --accent-soft: #3a2a21;
     --chorus-bg: #24221f;
     --link: #82bde6;
+    --invalid-fg: #ffb3bb;
+    --invalid-bg: #5a1b22;
   }
 }
 
@@ -91,6 +95,9 @@ ul.songs .a, ul.groups .n { color: var(--muted); font-size: .9rem; margin-left: 
 }
 .transpose button:hover { border-color: var(--accent); }
 .transpose .reset { font-size: .85rem; }
+.transpose .notation-label { margin-left: .75rem; }
+.transpose .notation { display: inline-flex; gap: .2rem; }
+.transpose button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .transpose .offset { min-width: 2.5rem; text-align: center; font-weight: 600; color: var(--accent); }
 
 /* --- Sections --------------------------------------------------------------- */
@@ -135,4 +142,12 @@ ul.songs .a, ul.groups .n { color: var(--muted); font-size: .9rem; margin-left: 
 @media print {
   header.site, .transpose { display: none; }
   .block { break-inside: avoid; }
+}
+
+/* Accord ou tonalité invalide : montré tel quel, jamais transposé ni traduit.
+   Fond et soulignement ondulé le distinguent des accords (déjà colorés). */
+.c.invalid, .key.invalid {
+  color: var(--invalid-fg); background: var(--invalid-bg);
+  text-decoration: underline wavy; text-underline-offset: .15em;
+  border-radius: .2rem; padding: 0 .2em;
 }

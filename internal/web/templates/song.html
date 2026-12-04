@@ -8,7 +8,7 @@
   </p>
   <p class="badges">
     {{- if .Song.Capo}}<span class="badge capo">Capo {{.Song.Capo}}</span>{{end -}}
-    {{- if .Song.Key}} <span class="badge">Tonalité : <span class="key" data-key="{{.Song.Key}}">{{.Song.Key}}</span></span>{{end -}}
+    {{- if .Song.Key}} <span class="badge">Tonalité : {{if .Song.KeyInvalid}}<span class="key invalid" title="Tonalité invalide">{{.Song.Key}}</span>{{else}}<span class="key" data-key="{{.Song.Key}}">{{.Song.Key}}</span>{{end}}</span>{{end -}}
   </p>
   <div class="transpose" hidden>
     <span class="label">Transposer</span>
@@ -16,6 +16,11 @@
     <output class="offset" aria-live="polite"></output>
     <button type="button" data-step="1" aria-label="Monter d'un demi-ton">+1</button>
     <button type="button" class="reset" data-step="0">Réinitialiser</button>
+    <span class="label notation-label">Notation</span>
+    <span class="notation" role="group" aria-label="Notation des accords">
+      <button type="button" data-notation="fr" aria-pressed="true">FR</button>
+      <button type="button" data-notation="us" aria-pressed="false">US</button>
+    </span>
   </div>
 </header>
 {{range .Blocks}}
@@ -25,7 +30,7 @@
   {{- range .Rows}}
   <div class="grid-row">
     {{- range .Measures}}<span class="measure">
-      {{- range .Beats}}{{if .Hold}}<span class="beat hold">·</span>{{else}}<span class="beat"><span class="c" data-chord="{{.Chord}}">{{.Chord}}</span></span>{{end}}{{end -}}
+      {{- range .Beats}}{{if .Hold}}<span class="beat hold">·</span>{{else}}<span class="beat">{{if .Invalid}}<span class="c invalid" title="Accord invalide">{{.Chord}}</span>{{else}}<span class="c" data-chord="{{.Chord}}">{{.Chord}}</span>{{end}}</span>{{end}}{{end -}}
     </span>{{end -}}
     {{- if .Note}}<span class="grid-note">{{.Note}}</span>{{end -}}
   </div>
@@ -42,7 +47,7 @@
   {{- else}}
   <div class="line{{if .HasChords}} has-chords{{end}}">
     {{- range $i, $w := .Words}}{{if $i}} {{end}}<span class="w">
-      {{- range $w}}<span class="seg"><span class="ch">{{if .Chord}}<span class="c" data-chord="{{.Chord}}">{{.Chord}}</span>{{end}}</span><span class="ly">{{.Text}}</span></span>{{end -}}
+      {{- range $w}}<span class="seg"><span class="ch">{{if .Chord}}{{if .InvalidChord}}<span class="c invalid" title="Accord invalide">{{.Chord}}</span>{{else}}<span class="c" data-chord="{{.Chord}}">{{.Chord}}</span>{{end}}{{end}}</span><span class="ly">{{.Text}}</span></span>{{end -}}
     </span>{{end -}}
   </div>
   {{- end}}
