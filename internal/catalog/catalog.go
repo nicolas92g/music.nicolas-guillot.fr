@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"partitions/internal/chordpro"
 )
@@ -31,14 +32,27 @@ type Group struct {
 }
 
 // Catalog est l'ensemble des chansons chargées. Il peut être lu depuis
-// plusieurs goroutines ; Put le met à jour de façon sûre.
+// plusieurs goroutines ; Put, Remove et Sync le mettent à jour de façon sûre.
 type Catalog struct {
 	mu      sync.RWMutex
 	byID    map[string]*chordpro.Song
 	sorted  []*chordpro.Song
 	artists []Group
 	styles  []Group
+
+	dir    string
+	log    *slog.Logger
+	syncMu sync.Mutex           // sérialise Sync
+	files  map[string]fileState // état des fichiers au dernier Sync, par identifiant
 }
+
+// fileState résume un fichier pour détecter ses modifications sans le relire.
+type fileState struct {
+	mod  time.Time
+	size int64
+}
+
+func (a fileState) same(b fileState) bool { return a.size == b.size && a.mod.Equal(b.mod) }
 
 // Load lit tous les fichiers .cho de dir. Un fichier illisible ou invalide
 // est signalé dans le journal puis ignoré ; seule l'impossibilité de lire le
@@ -47,28 +61,87 @@ func Load(dir string, log *slog.Logger) (*Catalog, error) {
 	if log == nil {
 		log = slog.Default()
 	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil, fmt.Errorf("lecture du dossier des partitions : %w", err)
+	c := &Catalog{byID: map[string]*chordpro.Song{}, dir: dir, log: log, files: map[string]fileState{}}
+	if err := c.Sync(); err != nil {
+		return nil, err
 	}
-	c := &Catalog{byID: make(map[string]*chordpro.Song)}
+	return c, nil
+}
+
+// Sync met le catalogue en accord avec le dossier : les fichiers .cho
+// nouveaux ou modifiés (date ou taille) sont relus, les disparus retirés.
+// Les fichiers inchangés ne sont pas relus. Une chanson dont le fichier
+// devient invalide garde sa dernière version valide.
+func (c *Catalog) Sync() error {
+	c.syncMu.Lock()
+	defer c.syncMu.Unlock()
+	entries, err := os.ReadDir(c.dir)
+	if err != nil {
+		return fmt.Errorf("lecture du dossier des partitions : %w", err)
+	}
+	seen := make(map[string]bool, len(entries))
+	var puts []*chordpro.Song
 	for _, e := range entries {
 		ext := filepath.Ext(e.Name())
 		if e.IsDir() || !strings.EqualFold(ext, ".cho") {
 			continue
 		}
-		path := filepath.Join(dir, e.Name())
-		song, err := parseFile(path)
+		info, err := e.Info()
 		if err != nil {
-			log.Warn("partition ignorée", "fichier", path, "erreur", err)
+			continue // fichier disparu entre-temps : il sera retiré au prochain passage
+		}
+		id := strings.TrimSuffix(e.Name(), ext)
+		seen[id] = true
+		state := fileState{mod: info.ModTime(), size: info.Size()}
+		if old, ok := c.files[id]; ok && old.same(state) {
 			continue
 		}
-		song.ID = strings.TrimSuffix(e.Name(), ext)
-		warnInvalidChords(log, path, song)
-		c.byID[song.ID] = song
+		// Mémorisé même en cas d'erreur : l'avertissement n'est pas répété
+		// tant que le fichier ne change pas.
+		c.files[id] = state
+		path := filepath.Join(c.dir, e.Name())
+		song, err := parseFile(path)
+		if err != nil {
+			if _, loaded := c.Song(id); loaded {
+				c.log.Warn("partition invalide, dernière version valide conservée", "fichier", path, "erreur", err)
+			} else {
+				c.log.Warn("partition ignorée", "fichier", path, "erreur", err)
+			}
+			continue
+		}
+		song.ID = id
+		warnInvalidChords(c.log, path, song)
+		puts = append(puts, song)
 	}
-	c.rebuild()
-	return c, nil
+	var removes []string
+	for id := range c.files {
+		if !seen[id] {
+			delete(c.files, id)
+			removes = append(removes, id)
+		}
+	}
+	c.apply(puts, removes)
+	return nil
+}
+
+// apply ajoute, remplace et retire des chansons avec un seul recalcul des
+// index.
+func (c *Catalog) apply(puts []*chordpro.Song, removes []string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	changed := len(puts) > 0
+	for _, s := range puts {
+		c.byID[s.ID] = s
+	}
+	for _, id := range removes {
+		if _, ok := c.byID[id]; ok {
+			delete(c.byID, id)
+			changed = true
+		}
+	}
+	if changed || c.sorted == nil {
+		c.rebuild()
+	}
 }
 
 // warnInvalidChords journalise un avertissement par accord invalide (et un

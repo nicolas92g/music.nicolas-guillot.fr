@@ -75,6 +75,10 @@ func run(addr, songsDir, passwordFile string, log *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// Le site suit le dossier des partitions : ajouts, modifications et
+	// suppressions faits à la main sont pris en compte sans redémarrage.
+	go cat.Watch(ctx)
+
 	errc := make(chan error, 1)
 	go func() {
 		log.Info("serveur démarré", "adresse", "http://"+addr)

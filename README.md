@@ -44,7 +44,9 @@ Chaque chanson est un fichier texte [ChordPro](https://www.chordpro.org/) d'exte
 - Transposition : l'accord est d'abord transposé, puis traduit. Les notes altérées suivent la tonalité d'arrivée si `{key}` est déclarée (bémols pour F, Bb, Eb, Ab, Db et D, G, C, F, Bb, Eb mineurs ; dièses sinon). Sans `{key}`, une table fixe s'applique : majeurs Db Eb F# Ab Bb, mineurs C#m Ebm F#m G#m Bbm (A +1 donne donc Bb, Dm +1 donne Ebm). Le capo n'est jamais modifié.
 - Les directives inconnues sont ignorées. Un fichier sans titre est ignoré et signalé dans le journal du serveur.
 - Les chansons sans artiste sont rangées sous « Artiste inconnu », celles sans style sous « Sans style ».
-- Un fichier ajouté ou modifié à la main n'est pris en compte qu'après un redémarrage du serveur.
+- Un fichier ajouté, modifié, renommé ou supprimé à la main est pris en compte automatiquement, en moins d'une seconde, sans redémarrage. Si le fichier modifié devient invalide (titre effacé par exemple), le site garde sa dernière version valide et l'erreur est signalée dans le journal.
+- Toutes les chansons sont gardées en mémoire (environ 15 Ko chacune) : prévu pour quelques milliers de chansons, soit quelques dizaines de Mo sur un Raspberry Pi 3.
+- Le dossier est surveillé grâce aux notifications du noyau Linux (aucun travail tant que rien ne change), avec repli sur une vérification toutes les 5 secondes. Exception : sur un partage réseau (NFS, SMB) monté sur le serveur, les modifications faites depuis une autre machine ne sont pas toujours signalées ; redémarrez alors le service.
 
 Le dossier `songs/` contient trois chansons d'exemple.
 
@@ -84,7 +86,7 @@ Le lien « Connexion » apparaît alors à droite de l'en-tête. Une fois connec
 - **Validation** : une chanson sans titre, avec un accord ou une tonalité invalide (notation américaine obligatoire dans les fichiers) n'est pas enregistrée.
 - **Conflits** : si le fichier a changé depuis l'ouverture de l'éditeur, l'enregistrement est refusé ; on peut recharger ou forcer.
 - **Identifiant** : il est dérivé du titre à la création (`Été indien` → `ete-indien`) puis ne change plus.
-- **Corbeille** : une chanson supprimée est déplacée dans `songs/.corbeille/`, sous un nom horodaté. Pour la restaurer, replacez le fichier dans `songs/` (sans l'horodatage si vous voulez retrouver la même adresse) puis redémarrez le service.
+- **Corbeille** : une chanson supprimée est déplacée dans `songs/.corbeille/`, sous un nom horodaté. Pour la restaurer, replacez le fichier dans `songs/` (sans l'horodatage si vous voulez retrouver la même adresse) : elle réapparaît aussitôt.
 - **Sécurité** : 5 échecs de connexion en 15 minutes bloquent l'adresse IP pendant 15 minutes. Derrière Caddy, l'adresse du client est lue dans `X-Forwarded-For`, que Caddy renseigne par défaut.
 
 ## Tests
@@ -148,7 +150,7 @@ WantedBy=multi-user.target
 ```sh
 sudo systemctl daemon-reload
 sudo systemctl enable --now partitions
-sudo systemctl restart partitions    # après modification manuelle de fichiers dans songs/
+sudo systemctl restart partitions    # après une mise à jour du binaire
 journalctl -u partitions -f          # journal (fichiers ignorés, connexions, enregistrements)
 ```
 
