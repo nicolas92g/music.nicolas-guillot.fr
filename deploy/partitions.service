@@ -1,0 +1,19 @@
+# Site de partitions. Installé par « deploy/deployer.sh --installer »,
+# qui remplace l'utilisateur pi par l'utilisateur SSH réel.
+[Unit]
+Description=Site de partitions
+After=network.target
+
+[Service]
+User=pi
+WorkingDirectory=/opt/partitions
+ExecStart=/opt/partitions/partitions -addr 127.0.0.1:8080 -songs /opt/partitions/songs
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadOnlyPaths=/opt/partitions
+# L'édition en ligne écrit dans le dossier des partitions (et sa corbeille).
+ReadWritePaths=/opt/partitions/songs
+
+[Install]
+WantedBy=multi-user.target

@@ -94,67 +94,64 @@ Le lien « Connexion » apparaît alors à droite de l'en-tête. Une fois connec
 ## Tests
 
 ```sh
-go test ./...     # parseur, catalogue, authentification, écriture, pages
+go test ./...     # parseur, catalogue, authentification, écriture, pages, scripts de sauvegarde et de déploiement
 node --test       # transposition (JavaScript), Node 22 ou plus récent
 ```
 
 ## Déploiement sur Raspberry Pi
 
-### 1. Compiler pour le Pi
+Tout se fait depuis votre ordinateur avec `deploy/deployer.sh` : il compile pour le Pi, envoie, redémarre et vérifie. Go n'est pas nécessaire sur le Pi.
 
-Depuis votre ordinateur, choisissez la commande selon l'OS du Pi (`uname -m` sur le Pi affiche `aarch64` pour un OS 64 bits, `armv7l` pour un OS 32 bits) :
+### 1. Préparer l'accès SSH (une fois)
 
-```sh
-GOOS=linux GOARCH=arm64 go build -o partitions ./cmd/partitions          # OS 64 bits
-GOOS=linux GOARCH=arm GOARM=7 go build -o partitions ./cmd/partitions    # OS 32 bits
-```
-
-Les templates, le CSS et le JavaScript sont inclus dans le binaire.
-
-### 2. Copier sur le Pi
+Raspberry Pi OS avec SSH activé, puis, depuis votre ordinateur :
 
 ```sh
-ssh pi@raspberrypi 'sudo mkdir -p /opt/partitions && sudo chown pi: /opt/partitions'
-scp -r partitions songs pi@raspberrypi:/opt/partitions/
+ssh-copy-id pi@raspberrypi      # connexion par clé, sans mot de passe
 ```
 
-Pour activer l'édition, copiez votre `.env` à côté du binaire (le service est lancé depuis `/opt/partitions`), lisible par vous seul :
+Remplacez `pi@raspberrypi` par votre utilisateur et le nom (ou l'adresse IP) de votre Pi, ici comme dans toutes les commandes suivantes. Pour ne pas le retaper : `export DEPLOY_HOST=moi@192.168.1.20`.
+
+### 2. Première installation
 
 ```sh
-scp .env pi@raspberrypi:/opt/partitions/.env
-ssh pi@raspberrypi chmod 600 /opt/partitions/.env
+deploy/deployer.sh --installer --avec-partitions pi@raspberrypi
 ```
 
-### 3. Service systemd
+Le script demande une fois le mot de passe `sudo` du Pi, puis :
 
-`/etc/systemd/system/partitions.service` :
+- crée `/opt/partitions` (avec `songs/` et `sauvegardes/`), appartenant à votre utilisateur ;
+- installe et active le service du site et le minuteur de sauvegarde, adaptés à votre utilisateur ;
+- installe une règle `sudo` (`/etc/sudoers.d/partitions`) qui autorise **uniquement** le redémarrage du service sans mot de passe : les déploiements suivants n'en demandent plus ;
+- copie votre `.env` si le Pi n'en a pas (sinon le site est en lecture seule) ;
+- avec `--avec-partitions`, copie votre dossier `songs/`, **seulement si celui du Pi est vide** : il refuse d'écraser des partitions existantes.
 
-```ini
-[Unit]
-Description=Site de partitions
-After=network.target
+Relancer `--installer` plus tard est sans danger : il met à jour les unités systemd, sans toucher aux partitions ni au `.env`.
 
-[Service]
-User=pi
-WorkingDirectory=/opt/partitions
-ExecStart=/opt/partitions/partitions -addr 127.0.0.1:8080 -songs /opt/partitions/songs
-Restart=on-failure
-NoNewPrivileges=true
-ProtectSystem=strict
-ReadOnlyPaths=/opt/partitions
-# L'édition en ligne écrit dans le dossier des partitions (et sa corbeille).
-ReadWritePaths=/opt/partitions/songs
-
-[Install]
-WantedBy=multi-user.target
-```
+### 3. Mettre à jour le site
 
 ```sh
-sudo systemctl daemon-reload
-sudo systemctl enable --now partitions
-sudo systemctl restart partitions    # après une mise à jour du binaire
+deploy/deployer.sh pi@raspberrypi
+```
+
+Le script :
+
+1. détecte l'architecture du Pi (64 ou 32 bits) ;
+2. lance les tests (`go test -short ./...`) et s'arrête s'ils échouent (`--sans-tests` pour les sauter) ;
+3. compile le binaire, avec sa version (identifiant git, suivi de `-dirty` s'il y a des modifications non commitées) ;
+4. l'envoie avec le script de sauvegarde, garde l'ancien binaire en `partitions.old` et redémarre le service (environ une seconde de coupure) ;
+5. vérifie pendant 15 secondes que le site répond. Sinon, il **remet l'ancienne version** en ligne et affiche la fin du journal.
+
+Les partitions, la corbeille, les sauvegardes et le `.env` du Pi ne sont jamais modifiés.
+
+Sur le Pi :
+
+```sh
+/opt/partitions/partitions version   # version en ligne
 journalctl -u partitions -f          # journal (fichiers ignorés, connexions, enregistrements)
 ```
+
+Les fichiers installés sont dans `deploy/` : `partitions.service` (site), `partitions-sauvegarde.service` et `.timer` (sauvegarde), `sauvegarde.sh`.
 
 ### 4. HTTPS
 
@@ -167,6 +164,65 @@ partitions.example.org {
 }
 ```
 
+### 5. Sauvegarde sur Google Drive
+
+Chaque nuit (vers 3 h 30), `deploy/sauvegarde.sh` crée un zip daté du dossier des partitions, corbeille comprise (`partitions-AAAA-MM-JJ.zip`), le garde dans `/opt/partitions/sauvegardes` et l'envoie sur Google Drive avec [rclone](https://rclone.org/). Seuls les **7 zips les plus récents** sont conservés, sur le Pi comme sur Drive, et les anciens ne sont supprimés qu'après un envoi réussi. Si le Pi était éteint à l'heure prévue, la sauvegarde est faite à son prochain démarrage. Les fichiers ne sont pas chiffrés.
+
+**1. Installer rclone sur le Pi**
+
+```sh
+sudo apt install rclone
+```
+
+**2. Créer votre identifiant Google** (une seule fois, gratuit). L'identifiant partagé fourni par défaut avec rclone est en cours de retrait et cesse de fonctionner en 2026 : sans identifiant propre, les envois finiraient par échouer.
+
+1. Sur [console.cloud.google.com](https://console.cloud.google.com/), créez un projet (par exemple « partitions »).
+2. *API et services → Bibliothèque* : activez **Google Drive API**.
+3. *API et services → Écran de consentement OAuth* : type **Externe**, nom de l'application, votre adresse ; ajoutez votre compte dans **Utilisateurs test** ; puis **Publier l'application** (sinon le jeton expire au bout de 7 jours).
+4. *API et services → Identifiants → Créer des identifiants → ID client OAuth* : type **Application de bureau**. Notez l'**ID client** et le **code secret**.
+
+**3. Relier rclone à votre Google Drive** (une seule fois, en tant que `pi`) :
+
+```sh
+rclone config
+#  n) New remote   → nom : gdrive
+#  Storage         → drive (Google Drive)
+#  client_id / client_secret → ceux de l'étape 2
+#  scope           → 3 (drive.file : rclone ne voit que les fichiers qu'il crée)
+#  Use web browser to automatically authenticate? → n (le Pi n'a pas de navigateur)
+```
+
+rclone affiche alors une commande `rclone authorize "drive" "…"`. Lancez-la sur votre ordinateur, où rclone doit aussi être installé : un navigateur s'ouvre pour vous connecter à Google. Recopiez ensuite le jeton affiché dans le terminal du Pi, puis répondez `n` à « Configure this as a Shared Drive » et `y` pour enregistrer. Le jeton reste dans `~/.config/rclone/rclone.conf` sur le Pi, jamais dans le dépôt.
+
+Vérifiez l'accès : `rclone about gdrive:` (aucun avertissement sur un « shared client_id » ne doit s'afficher).
+
+**4. Activer le minuteur**
+
+Le script et le minuteur sont installés par `deploy/deployer.sh --installer` (voir plus haut). Vérifiez qu'il est actif : `systemctl list-timers partitions-sauvegarde`.
+
+Le dossier Drive par défaut est `Partitions/sauvegardes`. Pour en changer, ou pour garder un autre nombre de zips, décommentez les lignes `Environment=REMOTE=…` et `Environment=KEEP=…` de `deploy/partitions-sauvegarde.service`, puis relancez `deploy/deployer.sh --installer`.
+
+**5. Tester et surveiller**
+
+```sh
+sudo systemctl start partitions-sauvegarde     # sauvegarde immédiate
+journalctl -u partitions-sauvegarde -n 20       # résultat (envoyé, supprimés, erreurs)
+systemctl list-timers partitions-sauvegarde     # prochaine exécution
+rclone lsf gdrive:Partitions/sauvegardes        # zips présents sur Drive
+```
+
+Si l'envoi échoue (réseau, jeton expiré ou révoqué), l'erreur apparaît dans le journal et les zips restent sur le Pi. Pour un jeton expiré, relancez `rclone config reconnect gdrive:`.
+
+**Restaurer**
+
+```sh
+rclone copy gdrive:Partitions/sauvegardes/partitions-2026-12-04.zip /tmp/   # ou un zip de /opt/partitions/sauvegardes
+unzip /tmp/partitions-2026-12-04.zip -d /tmp/restauration
+cp -a /tmp/restauration/. /opt/partitions/songs/    # le site se met à jour tout seul
+```
+
+Pour ne récupérer qu'une chanson, copiez seulement son fichier `.cho`. Le zip se crée aussi à la main : `partitions sauvegarde -songs songs -out partitions.zip`.
+
 ## Organisation du code
 
 ```
@@ -177,5 +233,6 @@ internal/auth/       mot de passe, sessions, limitation des tentatives
 internal/store/      écriture atomique, conflits, création, corbeille
 internal/web/        routes, templates/ et static/ (embarqués dans le binaire)
 internal/web/jstest/ tests de la transposition
-songs/               partitions
+deploy/              déploiement et sauvegarde : scripts, unités systemd, tests
+songs/               partitions (hors du dépôt)
 ```

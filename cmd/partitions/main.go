@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -20,9 +21,19 @@ import (
 	"partitions/internal/web"
 )
 
+// version est fixée à la compilation : -ldflags "-X main.version=…".
+var version = "dev"
+
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "version" {
+		fmt.Println(version)
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "hash-password" {
 		os.Exit(runHashPassword())
+	}
+	if len(os.Args) > 1 && os.Args[1] == "sauvegarde" {
+		os.Exit(runBackup(os.Args[2:]))
 	}
 	addr := flag.String("addr", "127.0.0.1:8080", "adresse d'écoute HTTP")
 	songs := flag.String("songs", "./songs", "dossier contenant les partitions .cho")
@@ -81,7 +92,7 @@ func run(addr, songsDir, passwordFile string, log *slog.Logger) error {
 
 	errc := make(chan error, 1)
 	go func() {
-		log.Info("serveur démarré", "adresse", "http://"+addr)
+		log.Info("serveur démarré", "adresse", "http://"+addr, "version", version)
 		errc <- srv.ListenAndServe()
 	}()
 

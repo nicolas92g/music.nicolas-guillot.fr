@@ -1,0 +1,19 @@
+# Sauvegarde des partitions sur Google Drive (lancée par partitions-sauvegarde.timer).
+# À copier dans /etc/systemd/system/. Voir le README, section « 5. Sauvegarde sur Google Drive ».
+[Unit]
+Description=Sauvegarde des partitions sur Google Drive
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# Utilisateur qui possède la configuration rclone (~/.config/rclone/rclone.conf).
+User=pi
+ExecStart=/opt/partitions/sauvegarde.sh
+# Réglages facultatifs (valeurs par défaut du script) :
+#Environment=REMOTE=gdrive:Partitions/sauvegardes
+#Environment=KEEP=7
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/partitions/sauvegardes /home/pi/.config/rclone -/home/pi/.cache/rclone
+PrivateTmp=true
