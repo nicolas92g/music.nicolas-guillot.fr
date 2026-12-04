@@ -1,0 +1,97 @@
+# Spec Delta
+
+## Purpose
+
+Définit le format de stockage des partitions : des fichiers texte ChordPro, un par chanson, qui sont la source de vérité du site. Précise ce qui en est extrait et comment les fichiers incorrects sont traités.
+
+## ADDED Requirements
+
+### Requirement: Une partition est un fichier ChordPro
+Le système SHALL charger chaque fichier portant l'extension `.cho` du dossier des partitions comme une chanson. Les fichiers portant une autre extension MUST être ignorés.
+
+#### Scenario: Chargement des fichiers .cho
+- **WHEN** le dossier des partitions contient `a.cho`, `b.cho` et `notes.txt`
+- **THEN** le site expose exactement deux chansons, issues de `a.cho` et `b.cho`
+
+### Requirement: Identifiant stable d'une chanson
+Le système SHALL dériver l'identifiant d'une chanson (utilisé dans son URL) du nom de son fichier, sans l'extension.
+
+#### Scenario: URL dérivée du nom de fichier
+- **WHEN** le fichier `le-vent-du-nord.cho` existe
+- **THEN** la chanson est accessible à l'URL `/chanson/le-vent-du-nord`
+
+### Requirement: Métadonnées de la chanson
+Le système SHALL lire les directives `title` (ou `t`), `artist`, `capo`, `key` et la métadonnée de style (`{meta: style <valeur>}`). Seul le titre MUST être obligatoire. Une chanson peut avoir plusieurs styles, chacun déclaré par sa propre directive.
+
+#### Scenario: Métadonnées complètes
+- **WHEN** un fichier contient `{title: Exemple}`, `{artist: Moi}`, `{meta: style folk}`, `{capo: 2}` et `{key: A}`
+- **THEN** la chanson a le titre « Exemple », l'artiste « Moi », le style « folk », le capo 2 et la tonalité A
+
+#### Scenario: Plusieurs styles
+- **WHEN** un fichier contient `{meta: style folk}` et `{meta: style chanson française}`
+- **THEN** la chanson est associée aux deux styles
+
+#### Scenario: Métadonnées facultatives absentes
+- **WHEN** un fichier contient un titre mais ni artiste, ni style, ni capo
+- **THEN** la chanson est chargée sans artiste, sans style et sans capo
+
+### Requirement: Accords placés dans les paroles
+Le système SHALL interpréter chaque accord entre crochets (`[G]`, `[F#m7]`, `[C/E]`) comme ancré sur le caractère des paroles qui le suit immédiatement.
+
+#### Scenario: Accord au milieu d'un mot
+- **WHEN** une ligne vaut `Quand le so[Em]leil`
+- **THEN** l'accord Em est ancré sur le « l » de « soleil »
+
+#### Scenario: Accord en fin de ligne
+- **WHEN** une ligne se termine par `[D]` sans texte après
+- **THEN** l'accord D est conservé et placé après la fin des paroles
+
+### Requirement: Sections de la chanson
+Le système SHALL reconnaître les sections délimitées par `start_of_verse`/`end_of_verse`, `start_of_chorus`/`end_of_chorus` et `start_of_bridge`/`end_of_bridge` (ainsi que leurs abréviations `sov`, `eov`, `soc`, `eoc`, `sob`, `eob`), avec un libellé facultatif. Les lignes situées hors de toute section MUST être conservées dans l'ordre du fichier.
+
+#### Scenario: Couplet avec libellé
+- **WHEN** un fichier contient `{start_of_verse: Couplet 1}` puis des lignes puis `{end_of_verse}`
+- **THEN** la chanson contient une section de type couplet, de libellé « Couplet 1 », regroupant ces lignes
+
+### Requirement: Lignes de paroles seules
+Le système SHALL accepter les lignes et sections ne contenant aucun accord.
+
+#### Scenario: Section parlée sans accords
+- **WHEN** une section ne contient que du texte sans crochets
+- **THEN** la section est chargée avec ses paroles et aucun accord
+
+### Requirement: Grilles d'accords seuls
+Le système SHALL reconnaître les sections `start_of_grid`/`end_of_grid` (ou `sog`/`eog`) comme des grilles d'accords sans paroles, composées de mesures séparées par `|`. Le symbole `.` indique la prolongation de l'accord précédent.
+
+#### Scenario: Grille d'introduction
+- **WHEN** un fichier contient `{start_of_grid: Intro}`, `| G . . . | Em . . . |` et `{end_of_grid}`
+- **THEN** la chanson contient une grille libellée « Intro » de deux mesures, la première sur G et la seconde sur Em
+
+### Requirement: Rappel du refrain
+Le système SHALL interpréter la directive `{chorus}` comme une répétition du dernier refrain défini avant elle.
+
+#### Scenario: Refrain rappelé
+- **WHEN** un refrain est défini puis la directive `{chorus}` apparaît plus loin
+- **THEN** le contenu de ce refrain est repris à l'emplacement de la directive
+
+#### Scenario: Rappel sans refrain défini
+- **WHEN** `{chorus}` apparaît avant toute définition de refrain
+- **THEN** la directive est ignorée sans erreur
+
+### Requirement: Commentaires
+Le système SHALL conserver les directives `{comment: ...}` (ou `{c: ...}`) comme des indications à afficher. Les lignes commençant par `#` MUST être ignorées.
+
+#### Scenario: Indication de jeu
+- **WHEN** un fichier contient `{comment: Arpèges}`
+- **THEN** l'indication « Arpèges » fait partie de la chanson à son emplacement
+
+### Requirement: Tolérance aux fichiers incorrects
+Le système MUST ignorer les directives inconnues sans erreur. Un fichier sans titre ou illisible MUST être exclu du site, et son nom signalé dans les journaux du serveur, sans empêcher le chargement des autres chansons.
+
+#### Scenario: Directive inconnue
+- **WHEN** un fichier contient `{tempo: 120}`
+- **THEN** la chanson est chargée normalement et la directive n'a aucun effet
+
+#### Scenario: Fichier sans titre
+- **WHEN** un fichier `.cho` ne contient aucune directive de titre
+- **THEN** il n'apparaît pas sur le site, un avertissement nommant le fichier est journalisé et les autres chansons restent disponibles

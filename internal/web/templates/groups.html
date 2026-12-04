@@ -1,0 +1,10 @@
+{{define "content"}}
+<h1>{{.Title}}</h1>
+{{if .Groups}}
+<ul class="groups">
+{{range .Groups}}  <li><a href="/{{$.Prefix}}/{{.Slug}}">{{.Name}} <span class="n">({{len .Songs}})</span></a></li>
+{{end}}</ul>
+{{else}}
+<p class="empty">Aucune chanson pour l'instant.</p>
+{{end}}
+{{end}}

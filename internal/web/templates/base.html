@@ -1,0 +1,33 @@
+{{define "base"}}<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · Partitions</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="/">Partitions</a>
+  <nav>
+    <a href="/">Chansons</a>
+    <a href="/artistes">Artistes</a>
+    <a href="/styles">Styles</a>
+  </nav>
+</header>
+<main>
+{{template "content" .}}
+</main>
+</body>
+</html>
+{{end}}
+
+{{define "songlist"}}
+{{if .}}
+<ul class="songs">
+{{range .}}  <li><a href="/chanson/{{.ID}}"><span class="t">{{.Title}}</span>{{if .Artist}} <span class="a">{{.Artist}}</span>{{end}}</a></li>
+{{end}}</ul>
+{{else}}
+<p class="empty">Aucune chanson pour l'instant.</p>
+{{end}}
+{{end}}

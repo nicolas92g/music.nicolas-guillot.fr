@@ -1,0 +1,56 @@
+# Spec Delta
+
+## Purpose
+
+Permet de retrouver une chanson parmi toutes celles du site : par la liste complète, par artiste ou par style. Ces pages sont publiques et reflètent le contenu du dossier des partitions.
+
+## ADDED Requirements
+
+### Requirement: Page d'accueil
+La page d'accueil (`/`) SHALL donner accès à la liste de toutes les chansons, à la liste des artistes et à la liste des styles.
+
+#### Scenario: Accès aux regroupements
+- **WHEN** un visiteur ouvre `/`
+- **THEN** il voit la liste des chansons et des liens vers les listes des artistes et des styles
+
+### Requirement: Liste de toutes les chansons
+Le système SHALL lister toutes les chansons chargées, triées par titre dans l'ordre alphabétique sans tenir compte de la casse ni des accents. Chaque entrée MUST afficher le titre, l'artiste s'il existe, et mener à la page de la chanson.
+
+#### Scenario: Tri alphabétique
+- **WHEN** le site contient « Été indien », « Avril » et « ballade »
+- **THEN** elles sont listées dans l'ordre « Avril », « ballade », « Été indien »
+
+### Requirement: Navigation par artiste
+Le système SHALL proposer une page listant tous les artistes, triés alphabétiquement, avec pour chacun le nombre de chansons. Chaque artiste MUST mener à une page listant ses chansons, triées par titre.
+
+#### Scenario: Chansons d'un artiste
+- **WHEN** deux chansons déclarent `{artist: Moi}`
+- **THEN** la liste des artistes affiche « Moi (2) », et la page de cet artiste liste ces deux chansons
+
+### Requirement: Navigation par style
+Le système SHALL proposer une page listant tous les styles, triés alphabétiquement, avec pour chacun le nombre de chansons. Chaque style MUST mener à une page listant ses chansons, triées par titre. Une chanson ayant plusieurs styles MUST apparaître dans chacun d'eux.
+
+#### Scenario: Chanson à plusieurs styles
+- **WHEN** une chanson déclare les styles « folk » et « rock »
+- **THEN** elle apparaît dans la page du style « folk » et dans celle du style « rock »
+
+### Requirement: Chansons sans artiste ou sans style
+Les chansons sans artiste SHALL être regroupées sous « Artiste inconnu » dans la navigation par artiste. Les chansons sans style SHALL être regroupées sous « Sans style » dans la navigation par style.
+
+#### Scenario: Chanson sans style
+- **WHEN** une chanson ne déclare aucun style
+- **THEN** elle apparaît dans le groupe « Sans style »
+
+### Requirement: Regroupement insensible à la casse
+Deux valeurs d'artiste ou de style qui ne diffèrent que par la casse ou les espaces en début et en fin SHALL être considérées comme identiques.
+
+#### Scenario: Casse différente
+- **WHEN** une chanson déclare `{artist: moi}` et une autre `{artist: Moi }`
+- **THEN** la liste des artistes ne contient qu'un seul artiste regroupant les deux chansons
+
+### Requirement: Prise en compte des fichiers ajoutés
+Les pages de navigation et les pages chanson SHALL refléter le contenu du dossier des partitions au plus tard au redémarrage du serveur.
+
+#### Scenario: Ajout d'un fichier à la main
+- **WHEN** un fichier `.cho` est ajouté au dossier des partitions puis le serveur est redémarré
+- **THEN** la nouvelle chanson apparaît dans la liste et dans les regroupements correspondants

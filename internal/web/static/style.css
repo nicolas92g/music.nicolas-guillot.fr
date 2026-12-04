@@ -1,0 +1,138 @@
+/* Partitions : feuille de style unique, sans framework. */
+
+:root {
+  --bg: #fbfaf7;
+  --fg: #1f1d1a;
+  --muted: #6b665e;
+  --line: #e4e0d8;
+  --accent: #b4441f;      /* accords */
+  --accent-soft: #f6e9e2;
+  --chorus-bg: #f3f1ec;
+  --link: #1f5f8b;
+  --lyric-size: 1.05rem;
+  --row: 1.4;             /* hauteur d'une rangée accord ou paroles */
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1917;
+    --fg: #ece9e3;
+    --muted: #a19b91;
+    --line: #34312c;
+    --accent: #f0915f;
+    --accent-soft: #3a2a21;
+    --chorus-bg: #24221f;
+    --link: #82bde6;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* --- En-tête du site ----------------------------------------------------- */
+
+header.site {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .25rem 1.25rem;
+  padding: .75rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+header.site .brand { font-weight: 700; font-size: 1.15rem; color: var(--fg); }
+header.site nav { display: flex; gap: 1rem; }
+
+main { max-width: 52rem; margin: 0 auto; padding: 1rem 1rem 4rem; }
+
+h1 { font-size: 1.6rem; line-height: 1.25; margin: .5rem 0 .25rem; }
+h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 .35rem; }
+
+/* --- Listes --------------------------------------------------------------- */
+
+.browse, .kind, .empty { color: var(--muted); }
+.kind { margin: .75rem 0 0; font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; }
+
+ul.songs, ul.groups { list-style: none; padding: 0; margin: 1rem 0; }
+ul.songs li, ul.groups li { border-bottom: 1px solid var(--line); }
+ul.songs a, ul.groups a { display: block; padding: .6rem .25rem; color: var(--fg); }
+ul.songs .a, ul.groups .n { color: var(--muted); font-size: .9rem; margin-left: .35rem; }
+
+/* --- Page chanson : en-tête ------------------------------------------------- */
+
+.song-head { margin-bottom: 1.5rem; }
+.song-head .meta { margin: 0 0 .5rem; display: flex; flex-wrap: wrap; gap: .35rem .75rem; align-items: baseline; }
+.song-head .style {
+  font-size: .8rem; padding: .05rem .5rem; border-radius: 1rem;
+  border: 1px solid var(--line); color: var(--muted);
+}
+.badges { margin: 0 0 .75rem; display: flex; flex-wrap: wrap; gap: .5rem; }
+.badges:empty { display: none; }
+.badge { font-size: .9rem; padding: .15rem .6rem; border-radius: .35rem; background: var(--chorus-bg); }
+.badge.capo { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.key { font-weight: 600; color: var(--accent); }
+
+.transpose { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.transpose[hidden] { display: none; }
+.transpose .label { color: var(--muted); font-size: .9rem; margin-right: .25rem; }
+.transpose button {
+  font: inherit; min-width: 2.75rem; min-height: 2.25rem; padding: 0 .6rem;
+  border: 1px solid var(--line); border-radius: .4rem; background: var(--bg); color: var(--fg);
+  cursor: pointer;
+}
+.transpose button:hover { border-color: var(--accent); }
+.transpose .reset { font-size: .85rem; }
+.transpose .offset { min-width: 2.5rem; text-align: center; font-weight: 600; color: var(--accent); }
+
+/* --- Sections --------------------------------------------------------------- */
+
+.block { margin: 0 0 1.5rem; }
+.block.chorus {
+  background: var(--chorus-bg);
+  border-left: 3px solid var(--accent);
+  padding: .6rem .9rem;
+  border-radius: 0 .4rem .4rem 0;
+}
+.block.bridge { border-left: 3px dashed var(--line); padding-left: .9rem; }
+.gap { height: .8rem; }
+.comment { font-style: italic; color: var(--muted); margin: .25rem 0; }
+
+/* --- Lignes accords + paroles ------------------------------------------------
+   Chaque mot (.w) est insécable ; chaque segment (.seg) est une colonne à deux
+   rangées de même hauteur : l'accord au-dessus, le texte en dessous. Les
+   segments sont alignés par le haut, donc toutes les paroles d'une ligne
+   tombent sur la même rangée. */
+
+.line { font-size: var(--lyric-size); margin: 0 0 .15rem; }
+.w { white-space: nowrap; }
+.seg { display: inline-flex; flex-direction: column; vertical-align: top; }
+.ch, .ly { display: block; line-height: var(--row); min-height: calc(var(--row) * 1em); white-space: pre; }
+.ch { color: var(--accent); font-weight: 700; font-size: .92em; }
+.ch:not(:empty) { padding-right: .3em; }  /* écarte deux accords rapprochés */
+.line:not(.has-chords) .ch { display: none; }
+
+/* --- Grilles ---------------------------------------------------------------- */
+
+.grid-row { display: flex; flex-wrap: wrap; align-items: center; margin: 0 0 .25rem; }
+.measure {
+  display: inline-flex; min-width: 7.5rem; padding: .2rem .5rem;
+  border-left: 2px solid var(--muted);
+}
+.measure:last-child, .measure:has(+ .grid-note) { border-right: 2px solid var(--muted); }
+.beat { flex: 1 0 auto; min-width: 1.6rem; padding-right: .35em; font-weight: 700; color: var(--accent); }
+.beat.hold { color: var(--muted); font-weight: 400; }
+.grid-note { margin-left: .6rem; color: var(--muted); font-style: italic; }
+
+@media print {
+  header.site, .transpose { display: none; }
+  .block { break-inside: avoid; }
+}

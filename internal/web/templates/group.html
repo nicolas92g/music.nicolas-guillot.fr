@@ -1,0 +1,5 @@
+{{define "content"}}
+<p class="kind">{{.Kind}}</p>
+<h1>{{.Group.Name}}</h1>
+{{template "songlist" .Group.Songs}}
+{{end}}

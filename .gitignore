@@ -1,0 +1,6 @@
+/partitions
+/node_modules/
+
+# IDE et réglages locaux
+/.idea/
+/.claude/settings.local.json
