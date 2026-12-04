@@ -50,7 +50,7 @@ Chaque chanson est un fichier texte [ChordPro](https://www.chordpro.org/) d'exte
 - Toutes les chansons sont gardées en mémoire (environ 15 Ko chacune) : prévu pour quelques milliers de chansons, soit quelques dizaines de Mo sur un Raspberry Pi 3.
 - Le dossier est surveillé grâce aux notifications du noyau Linux (aucun travail tant que rien ne change), avec repli sur une vérification toutes les 5 secondes. Exception : sur un partage réseau (NFS, SMB) monté sur le serveur, les modifications faites depuis une autre machine ne sont pas toujours signalées ; redémarrez alors le service.
 
-Le dossier `songs/` contient trois chansons d'exemple.
+Le dossier `songs/` n'est pas suivi par git : il contient vos propres partitions, pensez à le sauvegarder (y compris `songs/.corbeille/`).
 
 ## Lancer en local
 
