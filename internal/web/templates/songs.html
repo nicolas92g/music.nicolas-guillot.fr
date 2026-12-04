@@ -1,5 +1,5 @@
 {{define "content"}}
 <h1>Chansons</h1>
 <p class="browse">Parcourir par <a href="/artistes">artiste</a> ou par <a href="/styles">style</a>.</p>
-{{template "songlist" .Songs}}
+{{template "songlist" (.List .Songs)}}
 {{end}}

@@ -100,8 +100,11 @@ func (p *parser) directive(name, value string) {
 		}
 	case "meta":
 		k, v := splitMeta(value)
-		if k == "style" && v != "" {
+		switch {
+		case k == "style" && v != "":
 			s.addStyle(v)
+		case k == FavoriteMeta:
+			s.Favorite = true
 		}
 
 	case "start_of_verse", "sov":

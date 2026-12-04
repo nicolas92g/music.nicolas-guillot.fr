@@ -16,6 +16,7 @@ Chaque chanson est un fichier texte [ChordPro](https://www.chordpro.org/) d'exte
 {title: Le vent du nord}          obligatoire ({t: ...} accepté)
 {artist: Artiste Exemple}
 {meta: style folk}                un style par ligne, plusieurs possibles
+{meta: favori}                    chanson favorite : étoile jaune, en tête des listes
 {capo: 2}                         affiché « Capo 2 », ne modifie pas les accords
 {key: A}                          tonalité (« Am » pour mineur), suit la transposition ;
                                   la déclarer améliore le choix dièses/bémols
@@ -44,6 +45,7 @@ Chaque chanson est un fichier texte [ChordPro](https://www.chordpro.org/) d'exte
 - Transposition : l'accord est d'abord transposé, puis traduit. Les notes altérées suivent la tonalité d'arrivée si `{key}` est déclarée (bémols pour F, Bb, Eb, Ab, Db et D, G, C, F, Bb, Eb mineurs ; dièses sinon). Sans `{key}`, une table fixe s'applique : majeurs Db Eb F# Ab Bb, mineurs C#m Ebm F#m G#m Bbm (A +1 donne donc Bb, Dm +1 donne Ebm). Le capo n'est jamais modifié.
 - Les directives inconnues sont ignorées. Un fichier sans titre est ignoré et signalé dans le journal du serveur.
 - Les chansons sans artiste sont rangées sous « Artiste inconnu », celles sans style sous « Sans style ».
+- Dans toutes les listes (accueil, artiste, style), les chansons favorites viennent en tête, puis les autres, chaque groupe par ordre alphabétique. Connecté, l'administrateur pose ou retire un favori d'un clic sur l'étoile, à droite de chaque chanson dans les listes et à droite du titre sur la page de la chanson : seule l'étoile change, sans rechargement (la liste est réordonnée au prochain affichage). Cela ajoute ou retire `{meta: favori}` dans le fichier. Les visiteurs voient une étoile jaune à droite des favorites.
 - Un fichier ajouté, modifié, renommé ou supprimé à la main est pris en compte automatiquement, en moins d'une seconde, sans redémarrage. Si le fichier modifié devient invalide (titre effacé par exemple), le site garde sa dernière version valide et l'erreur est signalée dans le journal.
 - Toutes les chansons sont gardées en mémoire (environ 15 Ko chacune) : prévu pour quelques milliers de chansons, soit quelques dizaines de Mo sur un Raspberry Pi 3.
 - Le dossier est surveillé grâce aux notifications du noyau Linux (aucun travail tant que rien ne change), avec repli sur une vérification toutes les 5 secondes. Exception : sur un partage réseau (NFS, SMB) monté sur le serveur, les modifications faites depuis une autre machine ne sont pas toujours signalées ; redémarrez alors le service.

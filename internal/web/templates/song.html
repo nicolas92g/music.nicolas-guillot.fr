@@ -1,7 +1,7 @@
 {{define "content"}}
 <article class="song">
 <header class="song-head">
-  <h1>{{.Song.Title}}</h1>
+  <div class="title-row"><h1>{{.Song.Title}}</h1>{{template "star" (.Star .Song false)}}</div>
   <p class="meta">
     {{- with .Artist}}<a class="artist" href="/artiste/{{.Slug}}">{{.Name}}</a>{{end -}}
     {{- range .Styles}} <a class="style" href="/style/{{.Slug}}">{{.Name}}</a>{{end -}}

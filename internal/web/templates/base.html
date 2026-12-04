@@ -26,16 +26,29 @@
 <main>
 {{template "content" .}}
 </main>
+{{- if .Admin}}
+<script type="module" src="{{asset "favorite.js"}}"></script>
+{{- end}}
 </body>
 </html>
 {{end}}
 
 {{define "songlist"}}
-{{if .}}
+{{if .Songs}}
 <ul class="songs">
-{{range .}}  <li><a href="/chanson/{{.ID}}"><span class="t">{{.Title}}</span>{{if .Artist}} <span class="a">{{.Artist}}</span>{{end}}</a></li>
+{{range .Songs}}  <li id="c-{{.ID}}"><a href="/chanson/{{.ID}}"><span class="t">{{.Title}}</span>{{if .Artist}} <span class="a">{{.Artist}}</span>{{end}}</a>{{template "star" ($.L.Star . true)}}</li>
 {{end}}</ul>
 {{else}}
 <p class="empty">Aucune chanson pour l'instant.</p>
 {{end}}
 {{end}}
+
+{{define "star"}}
+{{- if .Admin}}<form method="post" action="/chanson/{{.Song.ID}}/favori" class="star-form">
+  <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="retour" value="{{.Return}}">
+  {{- if .Song.Favorite}}<input type="hidden" name="favori" value="0"><button type="submit" class="star" aria-pressed="true" aria-label="Retirer des favoris" title="Retirer des favoris">★</button>
+  {{- else}}<input type="hidden" name="favori" value="1"><button type="submit" class="star off" aria-pressed="false" aria-label="Ajouter aux favoris" title="Ajouter aux favoris">★</button>{{end -}}
+</form>
+{{- else if .Song.Favorite}}<span class="star" role="img" aria-label="Favori" title="Favori">★</span>
+{{- end}}
+{{- end}}

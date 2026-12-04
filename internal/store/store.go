@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"partitions/internal/catalog"
+	"partitions/internal/chordpro"
 )
 
 // TrashDir est le sous-dossier où partent les chansons supprimées.
@@ -90,6 +91,35 @@ func (s *Store) Save(id, text, version string, force bool) error {
 	if !force && Version(current) != version {
 		return ErrConflict
 	}
+	return s.replace(id, text)
+}
+
+// SetFavorite ajoute ou retire la marque {meta: favori} du fichier d'une
+// chanson et renvoie le nouveau texte. Rien n'est écrit si la marque est
+// déjà dans l'état voulu.
+func (s *Store) SetFavorite(id string, fav bool) (string, error) {
+	if !validID(id) {
+		return "", ErrInvalidID
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	current, err := os.ReadFile(s.path(id))
+	if errors.Is(err, os.ErrNotExist) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", err
+	}
+	text := chordpro.SetFavorite(string(current), fav)
+	if text == string(current) {
+		return text, nil
+	}
+	return text, s.replace(id, text)
+}
+
+// replace remplace atomiquement le contenu du fichier d'une chanson.
+// Appelé verrou pris.
+func (s *Store) replace(id, text string) error {
 	tmp, err := s.writeTemp(id, text)
 	if err != nil {
 		return err

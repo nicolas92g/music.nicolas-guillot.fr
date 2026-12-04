@@ -185,7 +185,8 @@ func (c *Catalog) Put(song *chordpro.Song) {
 	c.rebuild()
 }
 
-// rebuild recalcule la liste triée et les regroupements. Appelé verrou pris
+// rebuild recalcule la liste triée (favorites en tête, puis par titre) et les
+// regroupements, qui en conservent l'ordre. Appelé verrou pris
 // (ou avant toute publication du catalogue).
 func (c *Catalog) rebuild() {
 	c.sorted = make([]*chordpro.Song, 0, len(c.byID))
@@ -194,6 +195,9 @@ func (c *Catalog) rebuild() {
 	}
 	sort.Slice(c.sorted, func(i, j int) bool {
 		a, b := c.sorted[i], c.sorted[j]
+		if a.Favorite != b.Favorite {
+			return a.Favorite // favorites en tête
+		}
 		if Fold(a.Title) != Fold(b.Title) {
 			return Less(a.Title, b.Title)
 		}

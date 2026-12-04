@@ -261,3 +261,23 @@ func TestRemoveRetireDesIndex(t *testing.T) {
 		t.Error("retirer un identifiant inconnu ne doit rien changer")
 	}
 }
+
+func TestFavoritesEnTete(t *testing.T) {
+	c, _ := load(t, map[string]string{
+		"1.cho": "{title: Avril}\n{artist: Moi}\n{meta: style folk}",
+		"2.cho": "{title: ballade}\n{artist: Moi}\n{meta: style folk}",
+		"3.cho": "{title: Été indien}\n{meta: favori}\n{artist: Moi}\n{meta: style folk}",
+		"4.cho": "{title: Zèbre}\n{meta: favori}",
+	})
+	want := []string{"Été indien", "Zèbre", "Avril", "ballade"}
+	if got := titles(c.Songs()); !reflect.DeepEqual(got, want) {
+		t.Errorf("accueil : %q, attendu %q", got, want)
+	}
+	for name, get := range map[string]func(string) (Group, bool){"artiste": c.Artist, "style": c.Style} {
+		slug := map[string]string{"artiste": "moi", "style": "folk"}[name]
+		g, _ := get(slug)
+		if got := titles(g.Songs); !reflect.DeepEqual(got, []string{"Été indien", "Avril", "ballade"}) {
+			t.Errorf("%s : %q, favorite attendue en tête", name, got)
+		}
+	}
+}

@@ -12,6 +12,8 @@ type Song struct {
 	Capo   int      // position du capo, 0 si aucun
 	Key    string   // tonalité déclarée, vide si absente
 	Blocks []Block  // contenu, dans l'ordre du fichier
+
+	Favorite bool // marquée par {meta: favori}
 }
 
 // BlockKind distingue les sections de paroles des grilles d'accords.

@@ -151,6 +151,34 @@ type Layout struct {
 
 func (l *Layout) layout() *Layout { return l }
 
+// listView est une liste de chansons avec le contexte de la page, pour
+// afficher les étoiles.
+type listView struct {
+	L     *Layout
+	Songs []*chordpro.Song
+}
+
+// List prépare une liste de chansons pour le gabarit « songlist ».
+func (l *Layout) List(songs []*chordpro.Song) listView { return listView{L: l, Songs: songs} }
+
+// starView porte ce qu'il faut pour afficher l'étoile d'une chanson.
+type starView struct {
+	Song   *chordpro.Song
+	Admin  bool
+	CSRF   string
+	Return string // page où revenir après un clic
+}
+
+// Star prépare l'étoile d'une chanson. Dans une liste, le retour vise la
+// chanson (ancre) pour ne pas perdre sa place.
+func (l *Layout) Star(s *chordpro.Song, inList bool) starView {
+	ret := l.Path
+	if inList {
+		ret += "#c-" + s.ID
+	}
+	return starView{Song: s, Admin: l.Admin, CSRF: l.CSRF, Return: ret}
+}
+
 // LoginURL renvoie le lien de connexion qui ramène à la page courante.
 func (l *Layout) LoginURL() string { return "/connexion?suivant=" + url.QueryEscape(l.Path) }
 

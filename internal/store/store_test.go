@@ -162,3 +162,33 @@ func TestCorbeille(t *testing.T) {
 		t.Errorf("chanson absente : %v", err)
 	}
 }
+
+func TestFavori(t *testing.T) {
+	s, dir := newStore(t, map[string]string{"a.cho": "# note\n{title: A}\n[G]La\n"})
+	text, err := s.SetFavorite("a", true)
+	want := "# note\n{title: A}\n{meta: favori}\n[G]La\n"
+	if err != nil || text != want || readFile(t, filepath.Join(dir, "a.cho")) != want {
+		t.Fatalf("ajout : %q %v", text, err)
+	}
+	noTempLeft(t, dir)
+
+	// Déjà favori : aucune écriture (la date du fichier ne change pas).
+	old := time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
+	os.Chtimes(filepath.Join(dir, "a.cho"), old, old)
+	if _, err := s.SetFavorite("a", true); err != nil {
+		t.Fatal(err)
+	}
+	if info, _ := os.Stat(filepath.Join(dir, "a.cho")); !info.ModTime().Equal(old) {
+		t.Error("un favori déjà posé ne doit pas réécrire le fichier")
+	}
+
+	if _, err := s.SetFavorite("a", false); err != nil || readFile(t, filepath.Join(dir, "a.cho")) != "# note\n{title: A}\n[G]La\n" {
+		t.Errorf("retrait : %v", err)
+	}
+	if _, err := s.SetFavorite("absent", true); !errors.Is(err, ErrNotFound) {
+		t.Errorf("chanson absente : %v", err)
+	}
+	if _, err := s.SetFavorite("../x", true); !errors.Is(err, ErrInvalidID) {
+		t.Errorf("identifiant dangereux : %v", err)
+	}
+}

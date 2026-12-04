@@ -47,6 +47,7 @@ func (s *Server) routeEditing() {
 	s.mux.HandleFunc("POST /chanson/{id}/modifier", s.editing(s.admin(s.handleSave)))
 	s.mux.HandleFunc("GET /chanson/{id}/supprimer", s.editing(s.admin(s.handleDeleteForm)))
 	s.mux.HandleFunc("POST /chanson/{id}/supprimer", s.editing(s.admin(s.handleDelete)))
+	s.mux.HandleFunc("POST /chanson/{id}/favori", s.editing(s.admin(s.handleFavorite)))
 }
 
 func (s *Server) editing(next http.HandlerFunc) http.HandlerFunc {
@@ -320,6 +321,42 @@ func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
 	s.cat.Remove(id)
 	s.log.Info("chanson mise à la corbeille", "chanson", id, "fichier", dest)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+// --- Favoris ---------------------------------------------------------------------
+
+// handleFavorite pose ou retire la marque favori (état explicite : favori=1
+// ou 0), puis revient à la page d'origine.
+func (s *Server) handleFavorite(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	fav := r.PostFormValue("favori") == "1"
+	text, err := s.store.SetFavorite(id, fav)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrInvalidID) {
+			s.storeError(w, r, err)
+			return
+		}
+		s.log.Error("favori", "chanson", id, "erreur", err)
+		http.Error(w, "Le favori n'a pas pu être enregistré : la chanson n'a pas été modifiée.", http.StatusInternalServerError)
+		return
+	}
+	if song, err := chordpro.ParseString(text); err == nil {
+		song.ID = id
+		s.cat.Put(song)
+	}
+	s.log.Info("favori", "chanson", id, "favori", fav)
+	// Requête en arrière-plan (favorite.js) : l'état, sans redirection.
+	if strings.Contains(r.Header.Get("Accept"), "application/json") {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		fmt.Fprintf(w, `{"favori":%t}`, fav)
+		return
+	}
+	ret := "/chanson/" + id
+	if v := r.PostFormValue("retour"); v != "" {
+		ret = auth.SafeNext(v)
+	}
+	http.Redirect(w, r, ret, http.StatusSeeOther)
 }
 
 func (s *Server) storeError(w http.ResponseWriter, r *http.Request, err error) {
