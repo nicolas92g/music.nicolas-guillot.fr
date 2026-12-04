@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -28,7 +29,7 @@ func newTestServer(t *testing.T, files map[string]string) *Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := New(cat, quiet)
+	s, err := New(cat, quiet, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,6 +228,33 @@ func TestRessourcesStatiques(t *testing.T) {
 		if code, _ := get(t, s, p); code != http.StatusOK {
 			t.Errorf("%s : statut %d", p, code)
 		}
+	}
+}
+
+func TestRessourcesVersionnees(t *testing.T) {
+	s := newTestServer(t, sample)
+	_, body := get(t, s, "/chanson/avec-capo")
+	m := regexp.MustCompile(`href="/static/style\.css\?v=([0-9a-f]{12})"`).FindStringSubmatch(body)
+	if m == nil || !strings.Contains(body, `src="/static/song.js?v=`+m[1]+`"`) {
+		t.Fatal("les ressources doivent être appelées avec une URL versionnée")
+	}
+	cache := func(path string, header ...string) (int, string) {
+		r := httptest.NewRequest(http.MethodGet, path, nil)
+		if len(header) == 2 {
+			r.Header.Set(header[0], header[1])
+		}
+		rec := httptest.NewRecorder()
+		s.ServeHTTP(rec, r)
+		return rec.Code, rec.Header().Get("Cache-Control")
+	}
+	if _, cc := cache("/static/style.css?v=" + m[1]); !strings.Contains(cc, "immutable") {
+		t.Errorf("URL versionnée : Cache-Control %q", cc)
+	}
+	if _, cc := cache("/static/transpose.js"); cc != "no-cache" {
+		t.Errorf("URL non versionnée : Cache-Control %q", cc)
+	}
+	if code, _ := cache("/static/transpose.js", "If-None-Match", `"`+m[1]+`"`); code != http.StatusNotModified {
+		t.Errorf("revalidation d'une ressource inchangée : %d, attendu 304", code)
 	}
 }
 

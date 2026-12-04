@@ -92,6 +92,18 @@ func parseFile(path string) (*chordpro.Song, error) {
 	return chordpro.Parse(f)
 }
 
+// Remove retire une chanson et met les index à jour. Un identifiant inconnu
+// est sans effet.
+func (c *Catalog) Remove(id string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, ok := c.byID[id]; !ok {
+		return
+	}
+	delete(c.byID, id)
+	c.rebuild()
+}
+
 // Put ajoute ou remplace une chanson et met les index à jour.
 func (c *Catalog) Put(song *chordpro.Song) {
 	c.mu.Lock()

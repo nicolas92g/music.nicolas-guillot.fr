@@ -6,6 +6,7 @@ Petit site web pour consulter des partitions de guitare (paroles + accords). Il 
 - Transposition par demi-tons dans le navigateur, avec le capo affiché à titre informatif
 - Accords affichés au choix en notation française (Do, Ré, Mi…) ou américaine (C, D, E…)
 - Navigation par artiste et par style
+- Création, modification et suppression des partitions depuis le site, réservées à l'administrateur
 
 ## Format des partitions
 
@@ -60,11 +61,36 @@ go run ./cmd/partitions -addr :8080 -songs /chemin/vers/songs
 |----------|------------------|----------------------------------------|
 | `-addr`  | `127.0.0.1:8080` | adresse d'écoute (locale, derrière le reverse proxy) |
 | `-songs` | `./songs`        | dossier des fichiers `.cho`            |
+| `-password-file` | `.env`   | fichier contenant le haché du mot de passe administrateur ; s'il est absent, l'édition est désactivée |
+
+## Édition en ligne
+
+L'édition est réservée à un seul administrateur, identifié par un mot de passe (12 caractères au minimum). Seul son haché bcrypt est stocké. Pour l'activer :
+
+```sh
+go run ./cmd/partitions hash-password    # saisie masquée, deux fois ; affiche le haché
+```
+
+Placez le haché dans un fichier `.env`, dans le dossier d'où le serveur est lancé (lu par défaut, ignoré par git), puis lancez simplement `go run ./cmd/partitions` :
+
+```sh
+PARTITIONS_PASSWORD_HASH='<haché>'
+```
+
+Les apostrophes sont conseillées : le haché contient des `$`. L'option `-password-file` permet d'utiliser un autre fichier, au format `.env` ou ne contenant que le haché.
+
+Le lien « Connexion » apparaît alors à droite de l'en-tête. Une fois connecté (session de 30 jours, perdue au redémarrage du serveur), les liens « Nouvelle chanson », « Modifier » et « Supprimer » apparaissent. En local, le navigateur accepte le cookie de session sur `http://127.0.0.1` ; sur Internet, le site doit être servi en HTTPS.
+
+- **Validation** : une chanson sans titre, avec un accord ou une tonalité invalide (notation américaine obligatoire dans les fichiers) n'est pas enregistrée.
+- **Conflits** : si le fichier a changé depuis l'ouverture de l'éditeur, l'enregistrement est refusé ; on peut recharger ou forcer.
+- **Identifiant** : il est dérivé du titre à la création (`Été indien` → `ete-indien`) puis ne change plus.
+- **Corbeille** : une chanson supprimée est déplacée dans `songs/.corbeille/`, sous un nom horodaté. Pour la restaurer, replacez le fichier dans `songs/` (sans l'horodatage si vous voulez retrouver la même adresse) puis redémarrez le service.
+- **Sécurité** : 5 échecs de connexion en 15 minutes bloquent l'adresse IP pendant 15 minutes. Derrière Caddy, l'adresse du client est lue dans `X-Forwarded-For`, que Caddy renseigne par défaut.
 
 ## Tests
 
 ```sh
-go test ./...     # parseur, catalogue, pages
+go test ./...     # parseur, catalogue, authentification, écriture, pages
 node --test       # transposition (JavaScript), Node 22 ou plus récent
 ```
 
@@ -88,6 +114,13 @@ ssh pi@raspberrypi 'sudo mkdir -p /opt/partitions && sudo chown pi: /opt/partiti
 scp -r partitions songs pi@raspberrypi:/opt/partitions/
 ```
 
+Pour activer l'édition, copiez votre `.env` à côté du binaire (le service est lancé depuis `/opt/partitions`), lisible par vous seul :
+
+```sh
+scp .env pi@raspberrypi:/opt/partitions/.env
+ssh pi@raspberrypi chmod 600 /opt/partitions/.env
+```
+
 ### 3. Service systemd
 
 `/etc/systemd/system/partitions.service` :
@@ -105,6 +138,8 @@ Restart=on-failure
 NoNewPrivileges=true
 ProtectSystem=strict
 ReadOnlyPaths=/opt/partitions
+# L'édition en ligne écrit dans le dossier des partitions (et sa corbeille).
+ReadWritePaths=/opt/partitions/songs
 
 [Install]
 WantedBy=multi-user.target
@@ -113,8 +148,8 @@ WantedBy=multi-user.target
 ```sh
 sudo systemctl daemon-reload
 sudo systemctl enable --now partitions
-sudo systemctl restart partitions    # après ajout ou modification de partitions
-journalctl -u partitions -f          # journal (fichiers ignorés, erreurs)
+sudo systemctl restart partitions    # après modification manuelle de fichiers dans songs/
+journalctl -u partitions -f          # journal (fichiers ignorés, connexions, enregistrements)
 ```
 
 ### 4. HTTPS
@@ -134,6 +169,8 @@ partitions.example.org {
 cmd/partitions/      point d'entrée (options, démarrage, arrêt propre)
 internal/chordpro/   parseur ChordPro et modèle de chanson
 internal/catalog/    chargement du dossier, tri, regroupements artiste/style
+internal/auth/       mot de passe, sessions, limitation des tentatives
+internal/store/      écriture atomique, conflits, création, corbeille
 internal/web/        routes, templates/ et static/ (embarqués dans le binaire)
 internal/web/jstest/ tests de la transposition
 songs/               partitions

@@ -14,30 +14,51 @@ import (
 	"syscall"
 	"time"
 
+	"partitions/internal/auth"
 	"partitions/internal/catalog"
+	"partitions/internal/store"
 	"partitions/internal/web"
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "hash-password" {
+		os.Exit(runHashPassword())
+	}
 	addr := flag.String("addr", "127.0.0.1:8080", "adresse d'écoute HTTP")
 	songs := flag.String("songs", "./songs", "dossier contenant les partitions .cho")
+	passwordFile := flag.String("password-file", ".env", "fichier contenant le haché du mot de passe administrateur, brut ou au format .env (absent : édition désactivée)")
 	flag.Parse()
 
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	if err := run(*addr, *songs, log); err != nil {
+	if err := run(*addr, *songs, *passwordFile, log); err != nil {
 		log.Error("arrêt sur erreur", "erreur", err)
 		os.Exit(1)
 	}
 }
 
-func run(addr, songsDir string, log *slog.Logger) error {
+// loadPassword lit le haché du mot de passe. En cas d'absence ou d'erreur,
+// l'édition est désactivée (nil) et un avertissement est journalisé.
+func loadPassword(path string, log *slog.Logger) []byte {
+	hash, err := auth.LoadHash(path)
+	if err != nil {
+		log.Warn("édition désactivée, site en lecture seule", "raison", err)
+		return nil
+	}
+	log.Info("édition activée", "mot_de_passe", path)
+	return hash
+}
+
+func run(addr, songsDir, passwordFile string, log *slog.Logger) error {
 	cat, err := catalog.Load(songsDir, log)
 	if err != nil {
 		return err
 	}
 	log.Info("partitions chargées", "dossier", songsDir, "chansons", cat.Len())
 
-	handler, err := web.New(cat, log)
+	handler, err := web.New(cat, log, web.Options{
+		PasswordHash: loadPassword(passwordFile, log),
+		Store:        store.New(songsDir),
+	})
 	if err != nil {
 		return err
 	}
@@ -53,6 +74,7 @@ func run(addr, songsDir string, log *slog.Logger) error {
 	// Arrêt propre sur SIGINT / SIGTERM (systemd).
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
 	errc := make(chan error, 1)
 	go func() {
 		log.Info("serveur démarré", "adresse", "http://"+addr)

@@ -1,0 +1,22 @@
+{{define "content"}}
+<h1>{{.Title}}</h1>
+<form method="post" action="{{.Action}}" class="editor">
+  {{- if .Problems}}
+  <div class="error" role="alert">
+    <p>La chanson n'a pas été enregistrée :</p>
+    <ul>{{range .Problems}}<li>{{.}}</li>{{end}}</ul>
+  </div>
+  {{- end}}
+  {{- if .Conflict}}
+  <div class="error" role="alert">
+    <p>La chanson a changé depuis l'ouverture de l'éditeur (autre onglet, autre appareil ou modification du fichier). Votre texte n'a pas été enregistré, il est conservé ci-dessous.</p>
+    <p><button type="submit" name="forcer" value="1">Enregistrer quand même</button> <a href="{{.Action}}">Recharger la version actuelle</a> (votre texte sera perdu)</p>
+  </div>
+  {{- end}}
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <input type="hidden" name="version" value="{{.Version}}">
+  <label for="texte">Texte ChordPro</label>
+  <textarea id="texte" name="texte" spellcheck="false" autocapitalize="off" autocomplete="off">{{.Text}}</textarea>
+  <p class="actions"><button type="submit">Enregistrer</button> <a href="{{.Cancel}}">Annuler</a></p>
+</form>
+{{end}}

@@ -1,0 +1,8 @@
+{{define "content"}}
+<h1>{{.Title}}</h1>
+<form method="post" action="/chanson/{{.Song.ID}}/supprimer" class="confirm">
+  <p>La chanson disparaîtra du site. Son fichier sera déplacé dans le dossier <code>.corbeille</code>, d'où il pourra être restauré à la main.</p>
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <p class="actions"><button type="submit" class="danger">Supprimer</button> <a href="/chanson/{{.Song.ID}}">Annuler</a></p>
+</form>
+{{end}}

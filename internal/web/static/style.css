@@ -50,13 +50,45 @@ header.site {
   flex-wrap: wrap;
   align-items: baseline;
   gap: .25rem 1.25rem;
-  padding: .75rem 1rem;
+  /* Bordure sur toute la largeur de l'écran ; contenu limité à 60rem
+     (un peu plus large que la page) grâce aux marges intérieures. */
+  padding: .75rem max(1rem, calc((100% - 60rem) / 2 + 1rem));
   border-bottom: 1px solid var(--line);
 }
 header.site .brand { font-weight: 700; font-size: 1.15rem; color: var(--fg); }
 header.site nav { display: flex; gap: 1rem; }
 
 main { max-width: 52rem; margin: 0 auto; padding: 1rem 1rem 4rem; }
+
+/* --- Édition (administrateur) --------------------------------------------- */
+
+header.site .admin { display: flex; align-items: baseline; gap: 1rem; margin-left: auto; }
+header.site .admin form { display: inline; margin: 0; }
+button.link { background: none; border: 0; padding: 0; font: inherit; color: var(--link); cursor: pointer; }
+button.link:hover { text-decoration: underline; }
+.admin-links { display: flex; gap: 1rem; margin: .25rem 0; font-size: .9rem; }
+
+form.editor, form.login, form.confirm { display: flex; flex-direction: column; gap: .5rem; }
+form.login { max-width: 20rem; }
+form.editor label, form.login label { font-size: .85rem; color: var(--muted); }
+form.editor textarea {
+  width: 100%;
+  min-height: 60vh;
+  box-sizing: border-box;
+  padding: .5rem;
+  font: 14px/1.45 ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  resize: vertical;
+}
+form.login input[type=password] { font: inherit; background: var(--bg); color: var(--fg); padding: .4rem .5rem; border: 1px solid var(--line); border-radius: 4px; }
+form .actions { display: flex; align-items: baseline; gap: 1rem; margin: .25rem 0; }
+form button:not(.link) { font: inherit; padding: .4rem 1rem; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--fg); cursor: pointer; }
+form button.danger { border-color: #c0392b; color: #c0392b; }
+.error { border-left: 3px solid #c0392b; padding: .25rem .75rem; background: rgba(192, 57, 43, .1); }
+.error ul { margin: .25rem 0; padding-left: 1.2rem; }
 
 h1 { font-size: 1.6rem; line-height: 1.25; margin: .5rem 0 .25rem; }
 h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 .35rem; }
@@ -140,7 +172,7 @@ ul.songs .a, ul.groups .n { color: var(--muted); font-size: .9rem; margin-left: 
 .grid-note { margin-left: .6rem; color: var(--muted); font-style: italic; }
 
 @media print {
-  header.site, .transpose { display: none; }
+  header.site, .transpose, .admin-links { display: none; }
   .block { break-inside: avoid; }
 }
 

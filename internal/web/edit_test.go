@@ -1,0 +1,460 @@
+package web
+
+import (
+	"bytes"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"golang.org/x/crypto/bcrypt"
+
+	"partitions/internal/catalog"
+	"partitions/internal/store"
+)
+
+const testPassword = "un mot de passe solide"
+
+// Haché calculé une fois, au coût minimal pour accélérer les tests.
+var testHash, _ = bcrypt.GenerateFromPassword([]byte(testPassword), bcrypt.MinCost)
+
+type editEnv struct {
+	t   *testing.T
+	s   *Server
+	dir string
+}
+
+func newEditEnv(t *testing.T, files map[string]string) *editEnv {
+	t.Helper()
+	dir := t.TempDir()
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
+	cat, err := catalog.Load(dir, quiet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := New(cat, quiet, Options{PasswordHash: testHash, Store: store.New(dir)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &editEnv{t: t, s: s, dir: dir}
+}
+
+// do envoie une requête, avec un cookie de session facultatif.
+func (e *editEnv) do(method, path, cookie string, form url.Values) *httptest.ResponseRecorder {
+	e.t.Helper()
+	var body io.Reader
+	if form != nil {
+		body = strings.NewReader(form.Encode())
+	}
+	r := httptest.NewRequest(method, path, body)
+	r.RemoteAddr = "192.0.2.10:4000"
+	if form != nil {
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
+	if cookie != "" {
+		r.AddCookie(&http.Cookie{Name: sessionCookie, Value: cookie})
+	}
+	rec := httptest.NewRecorder()
+	e.s.ServeHTTP(rec, r)
+	return rec
+}
+
+// login se connecte et renvoie le cookie de session et le jeton CSRF.
+func (e *editEnv) login() (cookie, csrf string) {
+	e.t.Helper()
+	rec := e.do("POST", "/connexion", "", url.Values{"motdepasse": {testPassword}, "suivant": {"/"}})
+	if rec.Code != http.StatusSeeOther {
+		e.t.Fatalf("connexion : code %d", rec.Code)
+	}
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == sessionCookie {
+			cookie = c.Value
+		}
+	}
+	page := e.do("GET", "/", cookie, nil).Body.String()
+	m := regexp.MustCompile(`name="csrf" value="([^"]+)"`).FindStringSubmatch(page)
+	if cookie == "" || m == nil {
+		e.t.Fatal("cookie ou jeton CSRF introuvable après connexion")
+	}
+	return cookie, m[1]
+}
+
+func (e *editEnv) file(name string) string {
+	e.t.Helper()
+	b, err := os.ReadFile(filepath.Join(e.dir, name))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return string(b)
+}
+
+// editorFields extrait la version du formulaire d'édition.
+func (e *editEnv) version(cookie, id string) string {
+	e.t.Helper()
+	page := e.do("GET", "/chanson/"+id+"/modifier", cookie, nil).Body.String()
+	m := regexp.MustCompile(`name="version" value="([^"]*)"`).FindStringSubmatch(page)
+	if m == nil {
+		e.t.Fatal("version introuvable dans l'éditeur")
+	}
+	return m[1]
+}
+
+var exemple = map[string]string{
+	"exemple.cho": "# note personnelle\n{title: Exemple}\n{artist: Moi}\n\n[G]La la [C]la\n",
+}
+
+// --- authentification ----------------------------------------------------------
+
+func TestEditionDesactiveeSansMotDePasse(t *testing.T) {
+	s := newTestServer(t, exemple) // sans Options : lecture seule
+	for _, c := range []struct{ method, path string }{
+		{"GET", "/connexion"}, {"POST", "/connexion"}, {"GET", "/nouvelle"}, {"POST", "/nouvelle"},
+		{"GET", "/chanson/exemple/modifier"}, {"POST", "/chanson/exemple/modifier"},
+		{"POST", "/chanson/exemple/supprimer"}, {"POST", "/deconnexion"},
+	} {
+		rec := httptest.NewRecorder()
+		s.ServeHTTP(rec, httptest.NewRequest(c.method, c.path, nil))
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("%s %s : %d, attendu 404", c.method, c.path, rec.Code)
+		}
+	}
+	if code, body := get(t, s, "/chanson/exemple"); code != 200 || strings.Contains(body, "Connexion") {
+		t.Error("le site public doit fonctionner, sans lien de connexion")
+	}
+}
+
+func TestConnexion(t *testing.T) {
+	e := newEditEnv(t, exemple)
+	rec := e.do("POST", "/connexion", "", url.Values{"motdepasse": {testPassword}, "suivant": {"/chanson/exemple/modifier"}})
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/chanson/exemple/modifier" {
+		t.Fatalf("connexion : %d vers %q", rec.Code, rec.Header().Get("Location"))
+	}
+	c := rec.Result().Cookies()[0]
+	if c.Name != sessionCookie || !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteStrictMode || len(c.Value) < 22 {
+		t.Errorf("cookie de session inattendu : %+v", c)
+	}
+	if c.MaxAge < 29*24*3600 || c.MaxAge > 30*24*3600 {
+		t.Errorf("durée du cookie : %d s, attendu 30 jours", c.MaxAge)
+	}
+}
+
+func TestMotDePasseIncorrect(t *testing.T) {
+	e := newEditEnv(t, exemple)
+	rec := e.do("POST", "/connexion", "", url.Values{"motdepasse": {"mauvais mot de passe"}})
+	if rec.Code != http.StatusUnauthorized || len(rec.Result().Cookies()) != 0 {
+		t.Errorf("code %d, cookies %v", rec.Code, rec.Result().Cookies())
+	}
+	mustContain(t, rec.Body.String(), "Mot de passe incorrect")
+}
+
+func TestRedirectionExterneRefusee(t *testing.T) {
+	e := newEditEnv(t, exemple)
+	rec := e.do("POST", "/connexion", "", url.Values{"motdepasse": {testPassword}, "suivant": {"//exemple.org"}})
+	if loc := rec.Header().Get("Location"); loc != "/" {
+		t.Errorf("redirection vers %q, attendu /", loc)
+	}
+}
+
+func TestBlocageApresCinqEchecs(t *testing.T) {
+	e := newEditEnv(t, exemple)
+	for i := 0; i < 5; i++ {
+		e.do("POST", "/connexion", "", url.Values{"motdepasse": {"mauvais"}})
+	}
+	rec := e.do("POST", "/connexion", "", url.Values{"motdepasse": {testPassword}})
+	if rec.Code != http.StatusTooManyRequests || len(rec.Result().Cookies()) != 0 {
+		t.Errorf("le bon mot de passe doit être refusé pendant le blocage : %d", rec.Code)
+	}
+	mustContain(t, rec.Body.String(), "Réessayez dans 15 minutes")
+}
+
+func TestPageEditionSansSession(t *testing.T) {
+	e := newEditEnv(t, exemple)
+	rec := e.do("GET", "/chanson/exemple/modifier", "", nil)
+	want := "/connexion?suivant=" + url.QueryEscape("/chanson/exemple/modifier")
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != want {
+		t.Fatalf("%d vers %q, attendu %q", rec.Code, rec.Header().Get("Location"), want)
+	}
+	form := e.do("GET", want, "", nil).Body.String()
+	mustContain(t, form, `name="suivant" value="/chanson/exemple/modifier"`)
+}
+
+func TestActionsSansSessionOuSansJeton(t *testing.T) {
+	e := newEditEnv(t, exemple)
+	before := e.file("exemple.cho")
+	cookie, _ := e.login()
+	cases := []struct {
+		name, cookie string
+		form         url.Values
+	}{
+		{"sans session", "", url.Values{"texte": {"{title: Pirate}"}, "csrf": {"x"}}},
+		{"session inventée", "invente", url.Values{"texte": {"{title: Pirate}"}}},
+		{"sans jeton", cookie, url.Values{"texte": {"{title: Pirate}"}, "forcer": {"1"}}},
+		{"jeton faux", cookie, url.Values{"texte": {"{title: Pirate}"}, "forcer": {"1"}, "csrf": {"faux"}}},
+	}
+	for _, c := range cases {
+		for _, path := range []string{"/chanson/exemple/modifier", "/chanson/exemple/supprimer", "/nouvelle"} {
+			if rec := e.do("POST", path, c.cookie, c.form); rec.Code != http.StatusForbidden {
+				t.Errorf("%s, %s : %d, attendu 403", c.name, path, rec.Code)
+			}
+		}
+	}
+	if e.file("exemple.cho") != before {
+		t.Error("le fichier ne doit pas avoir changé")
+	}
+	if files, _ := filepath.Glob(filepath.Join(e.dir, "*.cho")); len(files) != 1 {
+		t.Errorf("aucune chanson ne doit avoir été créée : %v", files)
+	}
+}
+
+func TestDeconnexion(t *testing.T) {
+	e := newEditEnv(t, exemple)
+	cookie, csrf := e.login()
+	if rec := e.do("POST", "/deconnexion", cookie, url.Values{"csrf": {csrf}}); rec.Code != http.StatusSeeOther {
+		t.Fatalf("déconnexion : %d", rec.Code)
+	}
+	rec := e.do("POST", "/chanson/exemple/supprimer", cookie, url.Values{"csrf": {csrf}})
+	if rec.Code != http.StatusForbidden {
+		t.Errorf("ancien cookie après déconnexion : %d, attendu 403", rec.Code)
+	}
+	if rec := e.do("GET", "/chanson/exemple/modifier", cookie, nil); rec.Code != http.StatusSeeOther {
+		t.Errorf("la page d'édition doit redemander la connexion : %d", rec.Code)
+	}
+}
+
+func TestInterfaceSelonConnexion(t *testing.T) {
+	e := newEditEnv(t, exemple)
+	visitor := e.do("GET", "/chanson/exemple", "", nil).Body.String()
+	for _, link := range []string{"/modifier", "/supprimer", "/nouvelle", "Déconnexion"} {
+		if strings.Contains(visitor, link) {
+			t.Errorf("un visiteur ne doit pas voir %q", link)
+		}
+	}
+	mustContain(t, visitor, `href="/connexion?suivant=%2Fchanson%2Fexemple"`)
+
+	cookie, _ := e.login()
+	rec := e.do("GET", "/chanson/exemple", cookie, nil)
+	mustContain(t, rec.Body.String(), `href="/chanson/exemple/modifier"`, `href="/chanson/exemple/supprimer"`,
+		`href="/nouvelle"`, "Déconnexion")
+	if strings.Contains(rec.Body.String(), `href="/connexion`) {
+		t.Error("l'administrateur connecté ne doit plus voir le lien Connexion")
+	}
+	if rec.Header().Get("Cache-Control") != "no-store" {
+		t.Error("une page d'administrateur ne doit pas être mise en cache")
+	}
+}
+
+// --- edition-partition --------------------------------------------------------------
+
+func TestOuvertureEditeur(t *testing.T) {
+	e := newEditEnv(t, exemple)
+	cookie, _ := e.login()
+	rec := e.do("GET", "/chanson/exemple/modifier", cookie, nil)
+	if rec.Code != 200 {
+		t.Fatalf("code %d", rec.Code)
+	}
+	mustContain(t, rec.Body.String(), "# note personnelle\n{title: Exemple}\n{artist: Moi}\n\n[G]La la [C]la\n</textarea>",
+		`href="/chanson/exemple">Annuler`)
+	if rec := e.do("GET", "/chanson/absente/modifier", cookie, nil); rec.Code != 404 {
+		t.Errorf("chanson absente : %d", rec.Code)
+	}
+}
+
+func TestEnregistrementEtNavigation(t *testing.T) {
+	e := newEditEnv(t, exemple)
+	cookie, csrf := e.login()
+	text := "# note personnelle\r\n{title: L'exemple}\r\n{artist: Lui}\r\n\r\n[G]La la [C]la\r\n"
+	rec := e.do("POST", "/chanson/exemple/modifier", cookie,
+		url.Values{"csrf": {csrf}, "version": {e.version(cookie, "exemple")}, "texte": {text}})
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/chanson/exemple" {
+		t.Fatalf("enregistrement : %d vers %q\n%s", rec.Code, rec.Header().Get("Location"), rec.Body)
+	}
+	if got := e.file("exemple.cho"); got != strings.ReplaceAll(text, "\r\n", "\n") {
+		t.Errorf("fichier écrit : %q", got)
+	}
+	// Identifiant stable, nouveau titre, artiste déplacé.
+	_, body := get(t, e.s, "/chanson/exemple")
+	mustContain(t, body, "L&#39;exemple")
+	if code, _ := get(t, e.s, "/artiste/moi"); code != 404 {
+		t.Error("la chanson ne doit plus apparaître sous « Moi »")
+	}
+	_, lui := get(t, e.s, "/artiste/lui")
+	mustContain(t, lui, `href="/chanson/exemple"`)
+}
+
+func TestValidationAvantEnregistrement(t *testing.T) {
+	cases := map[string]struct{ text, want string }{
+		"accord invalide":    {"{title: X}\n[Gx#]La\n", "« Gx# »"},
+		"notation française": {"{title: X}\n[Solm]La\n", "notation américaine : « Gm »"},
+		"titre manquant":     {"{artist: Moi}\n[G]La\n", "Titre manquant"},
+	}
+	for name, c := range cases {
+		e := newEditEnv(t, exemple)
+		cookie, csrf := e.login()
+		before := e.file("exemple.cho")
+		rec := e.do("POST", "/chanson/exemple/modifier", cookie,
+			url.Values{"csrf": {csrf}, "version": {e.version(cookie, "exemple")}, "texte": {c.text}})
+		if rec.Code != http.StatusUnprocessableEntity {
+			t.Errorf("%s : code %d", name, rec.Code)
+		}
+		mustContain(t, rec.Body.String(), c.want, escaped(c.text)+"</textarea>")
+		if e.file("exemple.cho") != before {
+			t.Errorf("%s : rien ne doit être écrit", name)
+		}
+	}
+}
+
+// escaped échappe un texte comme le fait html/template.
+func escaped(s string) string {
+	var b bytes.Buffer
+	for _, r := range s {
+		switch r {
+		case '<':
+			b.WriteString("&lt;")
+		case '>':
+			b.WriteString("&gt;")
+		case '&':
+			b.WriteString("&amp;")
+		case '\'':
+			b.WriteString("&#39;")
+		case '"':
+			b.WriteString("&#34;")
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func TestConflitPuisForcage(t *testing.T) {
+	e := newEditEnv(t, exemple)
+	cookie, csrf := e.login()
+	phone := e.version(cookie, "exemple") // éditeur ouvert sur le téléphone
+	computer := e.version(cookie, "exemple")
+	e.do("POST", "/chanson/exemple/modifier", cookie,
+		url.Values{"csrf": {csrf}, "version": {computer}, "texte": {"{title: Ordinateur}\n"}})
+
+	rec := e.do("POST", "/chanson/exemple/modifier", cookie,
+		url.Values{"csrf": {csrf}, "version": {phone}, "texte": {"{title: Téléphone}\n"}})
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("conflit : code %d", rec.Code)
+	}
+	mustContain(t, rec.Body.String(), "a changé depuis", "{title: Téléphone}\n</textarea>",
+		`name="forcer" value="1"`, `href="/chanson/exemple/modifier">Recharger`)
+	if e.file("exemple.cho") != "{title: Ordinateur}\n" {
+		t.Fatal("le conflit ne doit rien écrire")
+	}
+
+	rec = e.do("POST", "/chanson/exemple/modifier", cookie,
+		url.Values{"csrf": {csrf}, "version": {phone}, "texte": {"{title: Téléphone}\n"}, "forcer": {"1"}})
+	if rec.Code != http.StatusSeeOther || e.file("exemple.cho") != "{title: Téléphone}\n" {
+		t.Errorf("enregistrement forcé : %d, fichier %q", rec.Code, e.file("exemple.cho"))
+	}
+}
+
+func TestEchecDecriture(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignore les droits du dossier")
+	}
+	e := newEditEnv(t, exemple)
+	cookie, csrf := e.login()
+	v := e.version(cookie, "exemple")
+	os.Chmod(e.dir, 0o555)
+	defer os.Chmod(e.dir, 0o755)
+	rec := e.do("POST", "/chanson/exemple/modifier", cookie,
+		url.Values{"csrf": {csrf}, "version": {v}, "texte": {"{title: Nouveau}\n"}})
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("code %d", rec.Code)
+	}
+	mustContain(t, rec.Body.String(), "L&#39;enregistrement a échoué", "{title: Nouveau}\n</textarea>")
+	if !strings.HasPrefix(e.file("exemple.cho"), "# note personnelle") {
+		t.Error("l'ancien fichier doit être intact")
+	}
+}
+
+func TestTailleLimitee(t *testing.T) {
+	e := newEditEnv(t, exemple)
+	cookie, csrf := e.login()
+	before := e.file("exemple.cho")
+	huge := "{title: Énorme}\n" + strings.Repeat("la la la la la la la\n", 50000) // ~1 Mio
+	rec := e.do("POST", "/chanson/exemple/modifier", cookie,
+		url.Values{"csrf": {csrf}, "version": {e.version(cookie, "exemple")}, "texte": {huge}})
+	if rec.Code != http.StatusRequestEntityTooLarge || e.file("exemple.cho") != before {
+		t.Errorf("1 Mio : code %d, fichier modifié : %v", rec.Code, e.file("exemple.cho") != before)
+	}
+	// Juste au-dessus de 256 Kio, sous la limite du formulaire.
+	over := "{title: Gros}\n" + strings.Repeat("a", MaxSongBytes)
+	rec = e.do("POST", "/chanson/exemple/modifier", cookie,
+		url.Values{"csrf": {csrf}, "version": {e.version(cookie, "exemple")}, "texte": {over}})
+	if rec.Code != http.StatusRequestEntityTooLarge || e.file("exemple.cho") != before {
+		t.Errorf("256 Kio + 14 octets : code %d", rec.Code)
+	}
+}
+
+func TestCreation(t *testing.T) {
+	e := newEditEnv(t, exemple)
+	cookie, csrf := e.login()
+	form := e.do("GET", "/nouvelle", cookie, nil).Body.String()
+	mustContain(t, form, "{title: Titre de la chanson}", `action="/nouvelle"`)
+
+	text := "{title: Été indien}\n{artist: Moi}\n[Am]Tu sais\n"
+	rec := e.do("POST", "/nouvelle", cookie, url.Values{"csrf": {csrf}, "texte": {text}})
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/chanson/ete-indien" {
+		t.Fatalf("création : %d vers %q\n%s", rec.Code, rec.Header().Get("Location"), rec.Body)
+	}
+	if e.file("ete-indien.cho") != text {
+		t.Error("contenu du fichier créé")
+	}
+	rec = e.do("POST", "/nouvelle", cookie, url.Values{"csrf": {csrf}, "texte": {text + "# bis\n"}})
+	if rec.Header().Get("Location") != "/chanson/ete-indien-2" || e.file("ete-indien.cho") != text {
+		t.Errorf("titre déjà pris : %q", rec.Header().Get("Location"))
+	}
+	if code, _ := get(t, e.s, "/chanson/ete-indien-2"); code != 200 {
+		t.Error("la nouvelle chanson doit être visible immédiatement")
+	}
+	_, moi := get(t, e.s, "/artiste/moi")
+	mustContain(t, moi, `href="/chanson/ete-indien"`, `href="/chanson/ete-indien-2"`)
+
+	rec = e.do("POST", "/nouvelle", cookie, url.Values{"csrf": {csrf}, "texte": {"[Solm]Sans titre"}})
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Errorf("création invalide : %d", rec.Code)
+	}
+}
+
+func TestSuppression(t *testing.T) {
+	e := newEditEnv(t, exemple)
+	cookie, csrf := e.login()
+	confirm := e.do("GET", "/chanson/exemple/supprimer", cookie, nil)
+	mustContain(t, confirm.Body.String(), "Supprimer « Exemple »", ".corbeille", `action="/chanson/exemple/supprimer"`)
+
+	rec := e.do("POST", "/chanson/exemple/supprimer", cookie, url.Values{"csrf": {csrf}})
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("suppression : %d", rec.Code)
+	}
+	if code, _ := get(t, e.s, "/chanson/exemple"); code != 404 {
+		t.Error("la chanson doit répondre 404")
+	}
+	if _, home := get(t, e.s, "/"); strings.Contains(home, "/chanson/exemple") {
+		t.Error("la chanson ne doit plus apparaître dans la navigation")
+	}
+	trashed, _ := filepath.Glob(filepath.Join(e.dir, ".corbeille", "exemple-2*.cho"))
+	if len(trashed) != 1 {
+		t.Errorf("fichier attendu dans la corbeille : %v", trashed)
+	}
+	// Restauration manuelle puis redémarrage.
+	os.Rename(trashed[0], filepath.Join(e.dir, "exemple.cho"))
+	restarted := newEditEnv(t, map[string]string{"exemple.cho": e.file("exemple.cho")})
+	if code, _ := get(t, restarted.s, "/chanson/exemple"); code != 200 {
+		t.Error("la chanson restaurée doit réapparaître après redémarrage")
+	}
+}

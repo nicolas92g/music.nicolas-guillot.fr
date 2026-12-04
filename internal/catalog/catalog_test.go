@@ -193,10 +193,14 @@ func TestPutMetAJourLesIndex(t *testing.T) {
 	}
 }
 
-// Toutes les partitions du dépôt doivent se charger : un fichier invalide
-// ajouté dans songs/ fait échouer ce test.
+// Toutes les partitions présentes doivent se charger : un fichier invalide
+// ajouté dans songs/ fait échouer ce test. Les partitions ne sont pas suivies
+// par git : sans dossier songs/ (clone neuf), le test est sauté.
 func TestPartitionsDuDepot(t *testing.T) {
 	dir := filepath.Join("..", "..", "songs")
+	if _, err := os.Stat(dir); os.IsNotExist(err) {
+		t.Skip("pas de dossier songs/")
+	}
 	files, err := filepath.Glob(filepath.Join(dir, "*.cho"))
 	if err != nil {
 		t.Fatal(err)
@@ -211,10 +215,6 @@ func TestPartitionsDuDepot(t *testing.T) {
 	}
 	if strings.Contains(logs.String(), "invalide") {
 		t.Errorf("les partitions du dépôt ne doivent produire aucun avertissement :\n%s", logs.String())
-	}
-	g, ok := real.Artist("artiste-exemple")
-	if !ok || len(g.Songs) != 2 {
-		t.Errorf("« Artiste Exemple » et « artiste exemple » doivent être regroupés : %+v", g)
 	}
 }
 
@@ -238,5 +238,26 @@ func TestAccordsInvalidesJournalisesSansPerdreLaChanson(t *testing.T) {
 	}
 	if strings.Contains(logs, "ok.cho") {
 		t.Errorf("la chanson valide ne doit produire aucun avertissement :\n%s", logs)
+	}
+}
+
+func TestRemoveRetireDesIndex(t *testing.T) {
+	c, _ := load(t, map[string]string{
+		"a.cho": "{title: A}\n{artist: Moi}\n{meta: style folk}",
+		"b.cho": "{title: B}\n{artist: Moi}",
+	})
+	c.Remove("a")
+	if _, ok := c.Song("a"); ok || c.Len() != 1 {
+		t.Errorf("la chanson a doit avoir disparu : %v", titles(c.Songs()))
+	}
+	if g, _ := c.Artist("moi"); len(g.Songs) != 1 {
+		t.Errorf("l'artiste ne doit plus compter qu'une chanson : %+v", g)
+	}
+	if _, ok := c.Style("folk"); ok {
+		t.Error("un style vidé doit disparaître de la navigation")
+	}
+	c.Remove("inconnu") // sans effet
+	if c.Len() != 1 {
+		t.Error("retirer un identifiant inconnu ne doit rien changer")
 	}
 }

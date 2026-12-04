@@ -15,6 +15,7 @@ type link struct {
 
 // songView prépare une chanson pour le template de la page chanson.
 type songView struct {
+	Layout
 	Title  string
 	Song   *chordpro.Song
 	Artist *link
