@@ -67,7 +67,9 @@ type iaPage struct {
 	Layout
 	Title       string
 	Enabled     bool
-	Model       string
+	Models      []ia.Model
+	Model       string // modèle choisi
+	Retry       int    // reprise d'une génération : photos et fichiers à rajouter
 	Error       string
 	Link        string
 	Pasted      string
@@ -81,16 +83,35 @@ type iaPage struct {
 }
 
 func (s *Server) iaPage(r *http.Request) *iaPage {
-	p := &iaPage{Title: "Créer avec l'IA", Enabled: s.iaEnabled(), Model: s.iaModel,
+	p := &iaPage{Title: "Créer avec l'IA", Enabled: s.iaEnabled(),
 		MaxPieces: iaMaxPieces, MaxBytes: iaMaxBytes, MaxMiB: iaMaxBytes >> 20, MaxText: iaMaxTextRunes}
 	if p.Enabled {
 		p.Jobs = s.jobs.List(s.owner(r))
+		p.Models = s.iaModels.List()
+		for _, m := range p.Models {
+			if m.Default {
+				p.Model = m.ID
+			}
+		}
 	}
 	return p
 }
 
+// handleIAForm affiche le formulaire ; ?reprendre=… le pré-remplit avec les
+// champs d'une génération de la session, pour la relancer avec des précisions.
 func (s *Server) handleIAForm(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, http.StatusOK, "ia.html", s.iaPage(r))
+	p := s.iaPage(r)
+	if id := r.URL.Query().Get("reprendre"); id != "" && p.Enabled {
+		if snap, ok := s.jobs.Get(s.owner(r), id); ok {
+			rt := snap.Retry
+			p.Link, p.Pasted, p.Instruction, p.Melody = rt.Link, rt.Pasted, rt.Instruction, rt.Melody
+			if rt.Model != "" && s.iaModels.Allowed(rt.Model) {
+				p.Model = rt.Model
+			}
+			p.Retry = rt.Pieces
+		}
+	}
+	s.render(w, r, http.StatusOK, "ia.html", p)
 }
 
 // --- Envoi d'une demande ------------------------------------------------------
@@ -107,6 +128,9 @@ func (s *Server) iaError(w http.ResponseWriter, r *http.Request, status int, msg
 	if r.MultipartForm != nil || r.PostForm != nil {
 		p.Link, p.Pasted, p.Instruction = r.PostFormValue("lien"), r.PostFormValue("texte"), r.PostFormValue("consigne")
 		p.Melody = r.PostFormValue("melodie") == "1"
+		if m := r.PostFormValue("modele"); m != "" && s.iaModels.Allowed(m) {
+			p.Model = m
+		}
 	}
 	s.render(w, r, status, "ia.html", p)
 }
@@ -154,6 +178,14 @@ func (s *Server) handleIACreate(w http.ResponseWriter, r *http.Request) {
 		Pasted:      strings.TrimSpace(r.PostFormValue("texte")),
 		Instruction: strings.TrimSpace(r.PostFormValue("consigne")),
 		Melody:      r.PostFormValue("melodie") == "1",
+		Model:       strings.TrimSpace(r.PostFormValue("modele")),
+	}
+	if req.Model == "" {
+		req.Model = s.iaModels.Default()
+	}
+	if !s.iaModels.Allowed(req.Model) {
+		s.iaError(w, r, http.StatusBadRequest, "Modèle d'IA inconnu : choisissez-en un dans la liste.")
+		return
 	}
 	if utf8.RuneCountInString(req.Pasted) > iaMaxTextRunes {
 		s.iaError(w, r, http.StatusRequestEntityTooLarge, fmt.Sprintf("Texte collé trop long : %d caractères au maximum.", iaMaxTextRunes))
@@ -332,4 +364,28 @@ func (s *Server) iaResult(r *http.Request, id string) (ia.Snapshot, bool) {
 		return snap, false
 	}
 	return snap, true
+}
+
+// price écrit un prix en dollars par million de jetons, à la française.
+func price(d float64) string {
+	switch {
+	case d < 0:
+		return "?"
+	case d == 0:
+		return "0 $"
+	}
+	t := fmt.Sprintf("%.3f", d)
+	if strings.HasSuffix(t, "0") {
+		t = t[:len(t)-1]
+	}
+	return strings.Replace(t, ".", ",", 1) + " $"
+}
+
+// tokens écrit un nombre avec une espace fine entre les milliers.
+func tokens(n int) string {
+	s := fmt.Sprint(n)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + " " + s[i:]
+	}
+	return s
 }

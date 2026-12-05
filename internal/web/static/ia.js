@@ -1,13 +1,16 @@
 // Page « Créer avec l'IA » : photos et fichiers en liste ordonnée (vignettes,
 // ▲▼ pour réordonner, ✕ pour retirer), réduction des photos dans le
 // navigateur, envoi en arrière-plan puis suivi des étapes de la génération.
-// Le formulaire n'est jamais vidé : après une erreur, il suffit de relancer.
+// Le formulaire n'est jamais vidé : après une erreur, ou après avoir arrêté
+// l'IA partie dans une mauvaise direction, il suffit de préciser la consigne
+// et de relancer. Le modèle choisi est mémorisé dans le navigateur.
 // Sans JavaScript, le formulaire est envoyé tel quel et la page de suivi se
 // rafraîchit seule.
 
 const MAX_SIDE = 2000; // côté le plus long d'une photo réduite, en pixels
 const QUALITY = 0.85; // qualité JPEG des photos réduites
 const POLL_MS = 1500;
+const MODEL_KEY = "ia-modele";
 
 const form = document.querySelector("form[data-ia]");
 if (form) init(form);
@@ -29,6 +32,10 @@ function size(bytes) {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} Kio`;
   return `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} Mio`;
 }
+
+// Nombre de jetons avec des espaces fines (« 12 345 ») ; coût à la française.
+const tokens = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f");
+const cost = (d) => `${d.toFixed(4).replace(".", ",")} $`;
 
 function kindOf(file) {
   if (file.type.startsWith("image/") || /\.(heic|heif|jpe?g|png|webp|gif)$/i.test(file.name)) return "image";
@@ -62,6 +69,10 @@ function init(form) {
   const status = form.querySelector(".ia-status");
   const steps = form.querySelector(".ia-steps");
   const csrf = form.querySelector("input[name=csrf]").value;
+  const usage = form.querySelector(".ia-usage");
+  const model = form.querySelector(".ia-model");
+  const modelNote = form.querySelector(".ia-model-note");
+  const consigne = form.elements.consigne;
 
   form.classList.add("ia-js");
   let pieces = []; // { name, kind, blob (envoyé), url (vignette), ready (Promise), error }
@@ -148,6 +159,17 @@ function init(form) {
     });
   }
 
+  // --- Modèle ---
+
+  if (model) {
+    const saved = localStorage.getItem(MODEL_KEY);
+    // Une relance garde le modèle de la génération reprise.
+    if (saved && !document.querySelector(".ia-retry") && [...model.options].some((o) => o.value === saved)) model.value = saved;
+    const note = () => { modelNote.textContent = model.selectedOptions[0]?.dataset.note || ""; };
+    model.addEventListener("change", () => { localStorage.setItem(MODEL_KEY, model.value); note(); });
+    note();
+  }
+
   // --- Envoi et suivi ---
 
   function busy(on) {
@@ -179,11 +201,13 @@ function init(form) {
     const data = new FormData();
     data.append("csrf", csrf);
     for (const name of ["lien", "texte", "consigne"]) data.append(name, form.elements[name].value);
+    if (model) data.append("modele", model.value);
     if (form.elements.melodie.checked) data.append("melodie", "1");
     for (const p of pieces) data.append("pieces", p.blob, p.name);
 
     busy(true);
     cancel.hidden = true; // rien à annuler tant que l'envoi n'est pas fini
+    usage.hidden = true;
     showSteps([pieces.length ? `Envoi de ${pieces.length} pièce${pieces.length > 1 ? "s" : ""} (${size(total)})` : "Envoi de la demande"], true);
     let res;
     try {
@@ -216,6 +240,8 @@ function init(form) {
     }
     const seconds = Math.round((Date.now() - job.started) / 1000);
     showSteps(snap.done ? snap.steps : [...snap.steps.slice(0, -1), `${snap.steps.at(-1) ?? "Préparation"} (${seconds} s)`], !snap.done);
+    usage.textContent = `${snap.model ? snap.model + " · " : ""}${tokens(snap.tokens || 0)} jetons · ${cost(snap.cost || 0)}`;
+    usage.hidden = false;
     if (!snap.done) {
       job.timer = setTimeout(poll, POLL_MS);
       return;
@@ -231,6 +257,11 @@ function init(form) {
       return finish(snap.error, h("div", {},
         h("ul", {}, ...(snap.problems || []).map((p) => h("li", {}, p))),
         h("p", {}, h("a", { href: `/nouvelle?ia=${encodeURIComponent(id)}` }, "Ouvrir quand même dans l'éditeur"), " pour corriger vous-même.")));
+    }
+    if (snap.state === "arrêtée") {
+      finish("IA arrêtée. Précisez dans la consigne ce qui n'allait pas, puis relancez : les photos, fichiers et champs sont gardés.");
+      consigne.focus();
+      return;
     }
     finish(snap.error || "La génération a échoué.");
   }

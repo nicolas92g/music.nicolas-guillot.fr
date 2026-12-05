@@ -10,11 +10,12 @@
   <li>{{.}}</li>
   {{- end}}
 </ol>
+<p class="ia-usage">{{if .Job.Model}}<code>{{.Job.Model}}</code> · {{end}}{{tokens .Job.Tokens}} jetons · {{cost .Job.Cost}}</p>
 {{- if not .Job.Done}}
 <p>Génération en cours… Cette page se met à jour toute seule.</p>
 <form method="post" action="/ia/{{.Job.ID}}/annuler" class="confirm">
   <input type="hidden" name="csrf" value="{{.CSRF}}">
-  <div class="actions"><button type="submit">Annuler</button></div>
+  <div class="actions"><button type="submit">■ Arrêter l'IA</button></div>
 </form>
 {{- else if eq .Job.State "terminée"}}
 <p>La partition est prête (coût : {{cost .Job.Cost}}).</p>
@@ -27,6 +28,7 @@
 <p><a class="ia-open" href="/nouvelle?ia={{.Job.ID}}">Ouvrir quand même dans l'éditeur</a> pour corriger vous-même.</p>
 {{- else}}
 <div class="error" role="alert"><p>{{.Job.Error}}</p></div>
+<p><a class="ia-open" href="/ia?reprendre={{.Job.ID}}">Préciser la consigne et relancer</a></p>
 <p><a href="/ia">Nouvelle demande</a></p>
 {{- end}}
 {{end}}

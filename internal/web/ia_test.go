@@ -31,6 +31,11 @@ type fakeOpenRouter struct {
 }
 
 func (f *fakeOpenRouter) handler(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/models") {
+		// Prix des modèles : DeepSeek à un prix reconnaissable.
+		w.Write([]byte(`{"data":[{"id":"deepseek/deepseek-v4.1-flash","pricing":{"prompt":"0.000000077","completion":"0.0000005"}}]}`))
+		return
+	}
 	body, _ := io.ReadAll(r.Body)
 	f.mu.Lock()
 	f.bodies = append(f.bodies, string(body))
@@ -51,7 +56,7 @@ func renderReply(chordpro string, notes ...string) string {
 	b, _ := json.Marshal(map[string]any{
 		"choices": []any{map[string]any{"message": map[string]any{"tool_calls": []any{map[string]any{
 			"id": "c1", "type": "function", "function": map[string]any{"name": "rendre_partition", "arguments": string(args)}}}}}},
-		"usage": map[string]any{"cost": 0.0042}})
+		"usage": map[string]any{"cost": 0.0042, "prompt_tokens": 12000, "completion_tokens": 345}})
 	return string(b)
 }
 
@@ -153,7 +158,16 @@ func TestIAMenuEtAcces(t *testing.T) {
 	body := e.do("GET", "/", cookie, nil).Body.String()
 	mustContain(t, body, `<a href="/ia">Créer avec l'IA</a>`)
 	page := e.do("GET", "/ia", cookie, nil).Body.String()
-	mustContain(t, page, `enctype="multipart/form-data"`, `capture="environment"`, `name="melodie"`, `name="lien"`, "test/modele", "OpenRouter")
+	mustContain(t, page, `enctype="multipart/form-data"`, `capture="environment"`, `name="melodie"`, `name="lien"`, "OpenRouter",
+		`<option value="test/modele" data-note="Modèle choisi dans la configuration`, "(par défaut)", "Modèle gratuit — gratuit",
+		"DeepSeek V4.1 Flash — 0,05 $ / 0,48 $", "Arrêter l'IA")
+	// Les prix d'OpenRouter, lus en arrière-plan, remplacent ceux notés.
+	deadline := time.Now().Add(2 * time.Second)
+	for !strings.Contains(page, "DeepSeek V4.1 Flash — 0,077 $ / 0,50 $") && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+		page = e.do("GET", "/ia", cookie, nil).Body.String()
+	}
+	mustContain(t, page, "DeepSeek V4.1 Flash — 0,077 $ / 0,50 $")
 	if strings.Contains(page, iaKey) {
 		t.Error("clé dans la page")
 	}
@@ -182,7 +196,7 @@ func TestIAParcoursComplet(t *testing.T) {
 	var created struct{ ID, URL string }
 	json.Unmarshal(rec.Body.Bytes(), &created)
 	snap := e.waitJob(cookie, created.ID)
-	if snap.State != ia.StateDone || snap.Cost != 0.0042 || len(snap.Steps) == 0 {
+	if snap.State != ia.StateDone || snap.Cost != 0.0042 || snap.Tokens != 12345 || snap.Model != "test/modele" || len(snap.Steps) == 0 {
 		t.Fatalf("tâche : %+v", snap)
 	}
 	if strings.Contains(rec.Body.String()+e.do("GET", "/ia/"+created.ID, cookie, nil).Body.String(), "chordpro") {
@@ -210,7 +224,8 @@ func TestIAParcoursComplet(t *testing.T) {
 	}
 
 	// Liste des générations récentes.
-	mustContain(t, e.do("GET", "/ia", cookie, nil).Body.String(), "Générations récentes", "/ia/"+created.ID, "3 photos ou fichiers &#43; texte collé")
+	mustContain(t, e.do("GET", "/ia", cookie, nil).Body.String(), "Générations récentes", "/ia/"+created.ID, "3 photos ou fichiers &#43; texte collé", "12 345 jetons · 0,0042 $")
+	mustContain(t, e.do("GET", "/ia/"+created.ID, cookie, nil).Body.String(), "<code>test/modele</code> · 12 345 jetons · 0,0042 $")
 
 	// Une autre session ne voit pas la génération.
 	other, _ := e.login()
@@ -242,11 +257,51 @@ func TestIASansJavaScriptEtAnnulation(t *testing.T) {
 		t.Fatalf("annulation : %d", rec.Code)
 	}
 	page = e.do("GET", loc, cookie, nil).Body.String()
-	mustContain(t, page, "Génération annulée.")
+	mustContain(t, page, "IA arrêtée.", "/ia?reprendre="+strings.TrimPrefix(loc, "/ia/"))
 	if strings.Contains(page, "http-equiv") {
 		t.Error("rafraîchissement après la fin")
 	}
 	close(f.gate)
+
+	// Relance avec des précisions : les champs de texte sont repris.
+	form := e.do("GET", "/ia?reprendre="+strings.TrimPrefix(loc, "/ia/"), cookie, nil).Body.String()
+	mustContain(t, form, ">Il était une fois</textarea>")
+	if strings.Contains(form, "Ajoutez à nouveau") {
+		t.Error("pas de pièce à rajouter")
+	}
+}
+
+func TestIAChoixDuModele(t *testing.T) {
+	e, f := newIAEnv(t, iaKey)
+	cookie, csrf := e.login()
+	rec := e.postIA(cookie, map[string]string{"csrf": csrf, "texte": "x", "modele": "google/gemini-3.1-flash-lite"}, []piece{{"p.png", png}}, true)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("envoi : %d %s", rec.Code, rec.Body)
+	}
+	var created struct{ ID string }
+	json.Unmarshal(rec.Body.Bytes(), &created)
+	if snap := e.waitJob(cookie, created.ID); snap.Model != "google/gemini-3.1-flash-lite" {
+		t.Errorf("modèle de la tâche : %q", snap.Model)
+	}
+	f.mu.Lock()
+	sent := f.bodies[0]
+	f.mu.Unlock()
+	if !strings.Contains(sent, `"model":"google/gemini-3.1-flash-lite"`) {
+		t.Errorf("modèle envoyé : %.200s", sent)
+	}
+	// La relance garde le modèle et rappelle les pièces à rajouter.
+	form := e.do("GET", "/ia?reprendre="+created.ID, cookie, nil).Body.String()
+	mustContain(t, form, `<option value="google/gemini-3.1-flash-lite" data-note=`, "Ajoutez à nouveau la photo ou le fichier")
+	opt := form[strings.Index(form, `value="google/gemini-3.1-flash-lite"`):]
+	if opt = opt[:strings.Index(opt, ">")]; !strings.HasSuffix(opt, " selected") {
+		t.Error("modèle non sélectionné")
+	}
+
+	// Un modèle hors de la liste est refusé (pas de modèle hors de prix).
+	rec = e.postIA(cookie, map[string]string{"csrf": csrf, "texte": "x", "modele": "anthropic/claude-opus-5.5"}, nil, true)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "Modèle d") {
+		t.Errorf("modèle inconnu : %d %s", rec.Code, rec.Body)
+	}
 }
 
 func TestIADemandesRefusees(t *testing.T) {

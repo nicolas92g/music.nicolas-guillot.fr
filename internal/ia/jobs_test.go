@@ -13,8 +13,8 @@ type fakeRunner struct {
 	release chan func() (*Result, error)
 }
 
-func (f *fakeRunner) Run(ctx context.Context, req Request, progress func(string)) (*Result, error) {
-	progress("Lecture")
+func (f *fakeRunner) Run(ctx context.Context, req Request, progress Progress) (*Result, error) {
+	progress.Step("Lecture")
 	select {
 	case fn := <-f.release:
 		return fn()

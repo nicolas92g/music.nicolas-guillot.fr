@@ -128,10 +128,13 @@ func NewClient(cfg Config) *Client {
 	return &Client{cfg: cfg, http: &http.Client{Timeout: callTimeout}, reasoning: cfg.reasoningParam(false)}
 }
 
-// forRequest renvoie un client réglé pour une demande : réflexion selon la
-// présence de photos ou de PDF.
-func (c *Client) forRequest(visual bool) *Client {
+// forRequest renvoie un client réglé pour une demande : modèle choisi (vide :
+// celui de la configuration) et réflexion selon la présence de photos ou de PDF.
+func (c *Client) forRequest(visual bool, model string) *Client {
 	cp := *c
+	if model != "" {
+		cp.cfg.Model = model
+	}
 	cp.reasoning = c.cfg.reasoningParam(visual)
 	return &cp
 }
@@ -187,7 +190,11 @@ func (c *Client) Complete(ctx context.Context, msgs []Message, tools []Tool, plu
 				status = int(code)
 			}
 		}
-		return nil, apiError(status, detail)
+		ae := apiError(status, detail)
+		if status == http.StatusTooManyRequests && strings.Contains(c.cfg.Model, "free") {
+			ae.Message = "Les modèles gratuits sont saturés : réessayez plus tard, ou choisissez un modèle payant."
+		}
+		return nil, ae
 	}
 	if jsonErr != nil || len(r.Choices) == 0 {
 		return nil, &APIError{Status: resp.StatusCode, Message: "Réponse du service d'IA illisible.", Detail: truncateRunes(string(data), 300)}

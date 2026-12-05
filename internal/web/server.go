@@ -48,8 +48,8 @@ type Server struct {
 	store    *store.Store
 	sessions *auth.Sessions
 	limiter  *auth.Limiter
-	jobs     *ia.Jobs // générations par IA ; nil sans clé ou sans édition
-	iaModel  string
+	jobs     *ia.Jobs   // générations par IA ; nil sans clé ou sans édition
+	iaModels *ia.Models // modèles proposés, avec leurs prix
 }
 
 // New prépare les templates et les routes du site.
@@ -71,6 +71,10 @@ func New(cat *catalog.Catalog, log *slog.Logger, opts Options) (*Server, error) 
 		"asset": func(name string) string { return "/static/" + name + "?v=" + version },
 		// cost écrit un coût en dollars, à la française (« 0,0042 $ »).
 		"cost": func(d float64) string { return strings.Replace(fmt.Sprintf("%.4f $", d), ".", ",", 1) },
+		// price écrit un prix par million de jetons (« 0,05 $ »).
+		"price": price,
+		// tokens écrit un nombre de jetons avec des espaces (« 12 345 »).
+		"tokens": tokens,
 	}
 	s := &Server{cat: cat, log: log, pages: map[string]*template.Template{}, mux: http.NewServeMux(), songs: http.NewServeMux(),
 		hash: opts.PasswordHash, store: opts.Store, sessions: auth.NewSessions(), limiter: auth.NewLimiter()}
@@ -102,7 +106,7 @@ func New(cat *catalog.Catalog, log *slog.Logger, opts Options) (*Server, error) 
 	// dossier d'artiste réservés (catalog.ArtistDir).
 	s.songs.HandleFunc("GET /{artiste}/{titre}", s.handleSong)
 	if opts.PasswordHash != nil && opts.IA.Enabled() {
-		s.jobs, s.iaModel = ia.NewJobs(ia.NewAgent(opts.IA), log), opts.IA.Model
+		s.jobs, s.iaModels = ia.NewJobs(ia.NewAgent(opts.IA), log), ia.NewModels(opts.IA, log)
 	}
 	s.routeEditing()
 	s.routeIA()

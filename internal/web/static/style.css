@@ -395,12 +395,12 @@ form.editor .actions-top {
 .ia-off pre { overflow-x: auto; padding: .5rem .75rem; background: var(--accent-soft); border-radius: 4px; }
 form.ia-form { display: flex; flex-direction: column; gap: .5rem; }
 form.ia-form > label:not(.ia-check) { font-size: .85rem; color: var(--muted); margin-top: .35rem; }
-form.ia-form input[type=url], form.ia-form textarea {
+form.ia-form input[type=url], form.ia-form textarea, form.ia-form select {
   font: inherit; width: 100%; box-sizing: border-box; background: var(--bg); color: var(--fg);
   padding: .55rem .6rem; border: 1px solid var(--line); border-radius: 6px; min-height: 2.75rem;
 }
 form.ia-form textarea { resize: vertical; }
-form.ia-form input:focus-visible, form.ia-form textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+form.ia-form input:focus-visible, form.ia-form textarea:focus-visible, form.ia-form select:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
 .ia-pieces { border: 1px solid var(--line); border-radius: 8px; padding: .5rem .75rem .75rem; margin: 0; min-width: 0; }
 .ia-pieces legend { font-weight: 600; padding: 0 .25rem; }
 .ia-add { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .5rem; }
@@ -436,6 +436,13 @@ form.ia-form .ia-go button.primary:disabled { opacity: .7; cursor: progress; }
 .ia-steps li.ia-current::after { content: " …"; animation: ia-blink 1.2s infinite; }
 @keyframes ia-blink { 50% { opacity: .2; } }
 .ia-privacy { font-size: .8rem; color: var(--muted); }
+form.ia-form > label small { font-size: .8rem; }
+form.ia-form select { text-overflow: ellipsis; }
+.ia-model-note { font-size: .85rem; color: var(--muted); margin: 0; }
+.ia-model-note:empty { display: none; }
+.ia-usage { font-size: .85rem; color: var(--muted); margin: .35rem 0 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ia-retry { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .45rem .9rem; border-radius: 0 6px 6px 0; }
+form.ia-form .ia-go button.ia-cancel { border-color: #c0392b; color: #c0392b; }
 .ia-privacy code { overflow-wrap: anywhere; }
 .ia-recent ul { padding-left: 1.2rem; }
 .ia-recent li { margin: .3rem 0; overflow-wrap: anywhere; }

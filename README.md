@@ -107,18 +107,31 @@ La page « Créer avec l'IA » (menu de l'administrateur) tire une partition de 
 - les accords viennent uniquement des sources : les recherches ne servent jamais à en trouver d'autres, sauf si les sources n'en contiennent aucun ; les remarques le disent alors, avec la page reprise ;
 - la case « Déduire les accords de la mélodie » autorise l'harmonisation d'une portée sans accords (désactivée par défaut).
 
-Les photos sont réduites dans le navigateur (2000 pixels, JPEG) et envoyées dans l'ordre de la liste (▲▼ pour réordonner, ✕ pour retirer). La génération tourne en arrière-plan (étapes affichées, bouton « Annuler », 4 minutes au plus) ; à la fin, la partition s'ouvre dans l'éditeur, avec les remarques de l'IA, les sources consultées et le coût. **Rien n'est enregistré avant « Enregistrer »**. Les générations récentes de la session restent accessibles une heure depuis la page.
+Les photos sont réduites dans le navigateur (2000 pixels, JPEG) et envoyées dans l'ordre de la liste (▲▼ pour réordonner, ✕ pour retirer). La génération tourne en arrière-plan, 8 minutes au plus. La page affiche les étapes (lectures, recherches), le nombre de jetons consommés et le coût, mis à jour après chaque appel au modèle. Si l'IA part dans une mauvaise direction, **« Arrêter l'IA »** l'interrompt : le formulaire reste rempli (photos comprises), il suffit de préciser la consigne et de relancer ; sans JavaScript, « Préciser la consigne et relancer » reprend les champs de texte. À la fin, la partition s'ouvre dans l'éditeur, avec les remarques de l'IA, les sources consultées et le coût. **Rien n'est enregistré avant « Enregistrer »**. Les générations récentes de la session restent accessibles une heure depuis la page.
+
+**Modèle** : une liste déroulante propose un modèle gratuit et quelques modèles bon marché, retenus après essai sur une partition photographiée, avec leur prix par million de jetons (lus / produits). Les prix sont relus chez OpenRouter toutes les 12 heures. Le dernier modèle choisi est mémorisé dans le navigateur ; seuls les modèles de la liste sont acceptés par le serveur.
+
+| Modèle | Essai (2 photos) | Usage |
+|---|---|---|
+| Modèle gratuit (`openrouter/free`) | 40 s, gratuit, une erreur d'accord | OpenRouter choisit un modèle gratuit disponible ; parfois saturé |
+| DeepSeek V4.1 Flash (par défaut) | 20 s, 0,01 $ (avec une recherche) | le moins cher des payants |
+| Gemini 3.1 Flash Lite | 6 s, 0,004 $ | photos et PDF, le plus rapide |
+| Gemini 3.8 Flash | 8 s, 0,007 $ | le plus précis |
+| Claude Haiku 5.5 | 45 s, 0,018 $ | très fiable, plus lent |
+| GPT Luna (`~openai/gpt-luna-latest`) | non essayé | petit modèle d'OpenAI, dernière version |
+| Claude Sonnet 5.5 | non essayé | plus puissant, environ 20 fois le prix de DeepSeek |
+| GPT Sol (`~openai/gpt-sol-latest`) | non essayé | plus puissant, environ 20 fois le prix de DeepSeek |
 
 Configuration, dans le même `.env` que le mot de passe (une variable d'environnement du même nom est prioritaire) :
 
 ```sh
 OPENROUTER_API_KEY='sk-or-…'                     # obligatoire : sans clé, la page explique comment l'activer
-OPENROUTER_MODEL='deepseek/deepseek-v4.1-flash'   # facultatif : tout modèle OpenRouter qui lit les images et appelle des outils
+OPENROUTER_MODEL='deepseek/deepseek-v4.1-flash'   # facultatif : modèle choisi par défaut (ajouté à la liste s'il n'y est pas)
 OPENROUTER_REASONING=''                           # facultatif : off, low, medium ou high
 ```
 
 - **Réflexion** : par défaut, le modèle réfléchit (`low`) quand la demande contient une photo ou un PDF (sans cela, il invente des lignes), et répond directement pour un lien ou un texte, déjà structurés.
-- **Coûts** constatés avec le modèle par défaut : 0,001 à 0,003 $ pour des photos ou un PDF, environ 0,01 $ avec une recherche sur internet (0,008 $ par recherche, 3 au plus). Durée : 5 à 20 secondes. Une limite de dépense peut être fixée sur la clé, dans OpenRouter.
+- **Coûts** constatés : voir le tableau ; une recherche sur internet coûte environ 0,008 $, même avec le modèle gratuit (6 au plus par génération, et 8 pages lues). Une limite de dépense peut être fixée sur la clé, dans OpenRouter.
 - **PDF** : son texte est extrait par OpenRouter, qui perd l'alignement des accords au-dessus des paroles : leur position est approximative. Une photo ou une capture des pages donne un meilleur placement.
 - **Limites** : 12 photos ou fichiers et 25 Mio par demande, 20 000 caractères de texte collé, 2 générations simultanées.
 - **Confidentialité** : les sources sont envoyées à OpenRouter et au fournisseur du modèle. La clé n'est jamais envoyée au navigateur ni écrite dans le journal, qui ne contient pas non plus le contenu des sources : seulement la durée, le coût et le nombre d'appels de chaque génération.

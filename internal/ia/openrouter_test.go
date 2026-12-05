@@ -60,6 +60,13 @@ func TestClientErreurs(t *testing.T) {
 			t.Errorf("%d : %v", status, err)
 		}
 	}
+	// Modèle gratuit saturé : message dédié.
+	busy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(429) }))
+	_, err := NewClient(Config{Key: "k", Model: "m", BaseURL: busy.URL}).forRequest(true, "openrouter/free").Complete(context.Background(), nil, nil, nil)
+	busy.Close()
+	if err == nil || !strings.Contains(err.Error(), "modèles gratuits sont saturés") {
+		t.Errorf("gratuit saturé : %v", err)
+	}
 	// Erreur renvoyée avec un code 200.
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"error":{"code":502,"message":"fournisseur en panne"}}`))

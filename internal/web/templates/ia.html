@@ -11,6 +11,9 @@ OPENROUTER_MODEL=deepseek/deepseek-v4.1-flash</pre>
 {{- else}}
 <p class="ia-lead">Photographiez une partition, ajoutez des fichiers, un lien ou du texte : l'IA en tire une partition, que vous relisez dans l'éditeur avant de l'enregistrer.</p>
 <div class="error ia-error" role="alert"{{if not .Error}} hidden{{end}}><p>{{.Error}}</p></div>
+{{- if .Retry}}
+<p class="ia-retry">Relance d'une génération : les champs sont repris. Ajoutez à nouveau {{if eq .Retry 1}}la photo ou le fichier{{else}}les {{.Retry}} photos ou fichiers{{end}}, précisez la consigne, puis relancez.</p>
+{{- end}}
 <form method="post" action="/ia" enctype="multipart/form-data" class="ia-form" data-ia
       data-max-pieces="{{.MaxPieces}}" data-max-bytes="{{.MaxBytes}}" data-max-mib="{{.MaxMiB}}">
   <input type="hidden" name="csrf" value="{{.CSRF}}">
@@ -36,21 +39,29 @@ OPENROUTER_MODEL=deepseek/deepseek-v4.1-flash</pre>
   <label for="ia-consigne">Consigne (facultative)</label>
   <textarea id="ia-consigne" name="consigne" rows="2" maxlength="2000" placeholder="Ex. : capo 2, refrain en fin de chanson">{{.Instruction}}</textarea>
   <label class="ia-check"><input type="checkbox" name="melodie" value="1"{{if .Melody}} checked{{end}}> Déduire les accords de la mélodie là où la partition n'en donne pas</label>
+  <label for="ia-modele">Modèle d'IA <small>(prix par million de jetons : lus / produits)</small></label>
+  <select id="ia-modele" name="modele" class="ia-model">
+    {{- range .Models}}
+    <option value="{{.ID}}" data-note="{{.Note}}"{{if eq .ID $.Model}} selected{{end}}>{{.Name}} — {{if .Free}}gratuit{{else}}{{price .Input}} / {{price .Output}}{{end}}{{if .Default}} (par défaut){{end}}</option>
+    {{- end}}
+  </select>
+  <p class="ia-model-note">{{range .Models}}{{if eq .ID $.Model}}{{.Note}}{{end}}{{end}}</p>
   <div class="ia-go">
     <button type="submit" class="primary">Créer la partition</button>
-    <button type="button" class="ia-cancel" hidden>Annuler</button>
+    <button type="button" class="ia-cancel" hidden>■ Arrêter l'IA</button>
   </div>
   <div class="ia-status" aria-live="polite" hidden>
     <ol class="ia-steps"></ol>
+    <p class="ia-usage" hidden></p>
   </div>
-  <p class="ia-privacy">Les sources sont envoyées au service OpenRouter (modèle <code>{{.Model}}</code>) pour être analysées ; l'IA peut aussi faire des recherches sur internet. Coût habituel : moins d'un centime par partition.</p>
+  <p class="ia-privacy">Les sources sont envoyées au service OpenRouter et au fournisseur du modèle choisi pour être analysées ; l'IA peut aussi faire des recherches sur internet (environ 1 centime l'une). Coût habituel : moins d'un centime par partition avec les modèles les moins chers. Si l'IA part dans une mauvaise direction, arrêtez-la, précisez la consigne et relancez.</p>
 </form>
 {{- if .Jobs}}
 <section class="ia-recent">
   <h2>Générations récentes</h2>
   <ul>
   {{- range .Jobs}}
-    <li><a href="/ia/{{.ID}}">{{or .Label "Demande"}}</a> <span class="ia-state">{{.State}}</span> <span class="ia-time">{{.Started.Format "15:04"}}</span></li>
+    <li><a href="/ia/{{.ID}}">{{or .Label "Demande"}}</a> <span class="ia-state">{{.State}}</span> <span class="ia-time">{{.Started.Format "15:04"}} · {{tokens .Tokens}} jetons · {{cost .Cost}}</span></li>
   {{- end}}
   </ul>
 </section>

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -91,7 +92,7 @@ func TestAgentLienRechercheEtPartition(t *testing.T) {
 		call("rendre_partition", map[string]any{"chordpro": valide, "remarques": []string{"Tonalité trouvée sur exemple.fr."}}, 0.002),
 	)
 	var steps []string
-	res, err := f.agent(fetcherPour(port(t, page))).Run(context.Background(), Request{URL: page.URL + "/p", Instruction: "mets un capo 2"}, func(s string) { steps = append(steps, s) })
+	res, err := f.agent(fetcherPour(port(t, page))).Run(context.Background(), Request{URL: page.URL + "/p", Instruction: "mets un capo 2"}, StepFunc(func(s string) { steps = append(steps, s) }))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +131,7 @@ func TestAgentCorrection(t *testing.T) {
 		call("rendre_partition", map[string]any{"chordpro": invalide, "remarques": []string{"première"}}, 0),
 		call("rendre_partition", map[string]any{"chordpro": valide, "remarques": []string{"corrigée"}}, 0),
 	)
-	res, err := f.agent(nil).Run(context.Background(), Request{Pasted: "Il était une fois"}, func(string) {})
+	res, err := f.agent(nil).Run(context.Background(), Request{Pasted: "Il était une fois"}, StepFunc(func(string) {}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,12 +145,12 @@ func TestAgentCorrection(t *testing.T) {
 
 func TestAgentInvalidePersistant(t *testing.T) {
 	invalide := "{artist: Moi}\n[G]sans titre\n"
-	f := newFakeRouter(t,
-		call("rendre_partition", map[string]any{"chordpro": invalide, "remarques": []string{}}, 0),
-		call("rendre_partition", map[string]any{"chordpro": invalide, "remarques": []string{}}, 0),
-		call("rendre_partition", map[string]any{"chordpro": invalide, "remarques": []string{}}, 0),
-	)
-	res, err := f.agent(nil).Run(context.Background(), Request{Pasted: "x"}, func(string) {})
+	var replies []string
+	for i := 0; i <= maxCorrections; i++ {
+		replies = append(replies, call("rendre_partition", map[string]any{"chordpro": invalide, "remarques": []string{}}, 0))
+	}
+	f := newFakeRouter(t, replies...)
+	res, err := f.agent(nil).Run(context.Background(), Request{Pasted: "x"}, StepFunc(func(string) {}))
 	if !errors.Is(err, ErrInvalid) || res == nil || res.ChordPro != invalide || len(res.Problems) == 0 {
 		t.Fatalf("échec attendu : %v %+v", err, res)
 	}
@@ -160,7 +161,7 @@ func TestAgentReponseEnTexte(t *testing.T) {
 		text("Je réfléchis…", 0),
 		text("Voici la partition :\n```chordpro\n"+valide+"```\n", 0),
 	)
-	res, err := f.agent(nil).Run(context.Background(), Request{Pasted: "x"}, func(string) {})
+	res, err := f.agent(nil).Run(context.Background(), Request{Pasted: "x"}, StepFunc(func(string) {}))
 	if err != nil || res.ChordPro != valide {
 		t.Fatalf("%v %+v", err, res)
 	}
@@ -177,7 +178,7 @@ func TestAgentPhotosPDFetOption(t *testing.T) {
 		{Name: "page2.jpg", MIME: "image/jpeg", Data: []byte{3}},
 		{Name: "doc.pdf", MIME: "application/pdf", Data: []byte("%PDF")},
 		{Name: "paroles.txt", MIME: "text/plain", Data: []byte("Il était une fois")},
-	}}, func(s string) { steps = append(steps, s) })
+	}}, StepFunc(func(s string) { steps = append(steps, s) }))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,29 +201,29 @@ func TestAgentPhotosPDFetOption(t *testing.T) {
 
 func TestAgentLimiteDeRecherches(t *testing.T) {
 	var replies []string
-	for i := 0; i < 4; i++ {
+	for i := 0; i <= maxSearches; i++ {
 		replies = append(replies, call("rechercher", map[string]any{"requete": "q"}, 0))
-		if i < 3 {
+		if i < maxSearches {
 			replies = append(replies, text("réponse", 0))
 		}
 	}
 	replies = append(replies, call("rendre_partition", map[string]any{"chordpro": valide, "remarques": []string{}}, 0))
 	f := newFakeRouter(t, replies...)
-	if _, err := f.agent(nil).Run(context.Background(), Request{Pasted: "x"}, func(string) {}); err != nil {
+	if _, err := f.agent(nil).Run(context.Background(), Request{Pasted: "x"}, StepFunc(func(string) {})); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(f.toolResult(len(f.requests)-1), "Limite de recherches atteinte") {
-		t.Errorf("4e recherche : %s", f.toolResult(len(f.requests)-1))
+		t.Errorf("recherche de trop : %s", f.toolResult(len(f.requests)-1))
 	}
 }
 
 func TestAgentDemandeVideEtErreurService(t *testing.T) {
 	f := newFakeRouter(t)
-	if _, err := f.agent(nil).Run(context.Background(), Request{Instruction: "seulement une consigne"}, func(string) {}); err == nil || !strings.Contains(err.Error(), "Ajoutez au moins une source") {
+	if _, err := f.agent(nil).Run(context.Background(), Request{Instruction: "seulement une consigne"}, StepFunc(func(string) {})); err == nil || !strings.Contains(err.Error(), "Ajoutez au moins une source") {
 		t.Errorf("demande vide : %v", err)
 	}
 	f = newFakeRouter(t, `{"error":{"code":402,"message":"Insufficient credits"}}`)
-	_, err := f.agent(nil).Run(context.Background(), Request{Pasted: "x"}, func(string) {})
+	_, err := f.agent(nil).Run(context.Background(), Request{Pasted: "x"}, StepFunc(func(string) {}))
 	var ae *APIError
 	if !errors.As(err, &ae) || !strings.Contains(ae.Message, "Crédit OpenRouter épuisé") {
 		t.Errorf("erreur du service : %v", err)
@@ -252,7 +253,7 @@ func TestCompletionDesCouplets(t *testing.T) {
 func TestRappelDeRefrainDeballe(t *testing.T) {
 	src := "{title: T}\n{soc: Refrain}\n[G]la\n{eoc}\n{sov}\n[C]li\n{eov}\n{start_of_chorus: Refrain}\n{chorus}\n{end_of_chorus}\n{soc}\n{chorus: Final}\n{eoc}\n"
 	f := newFakeRouter(t, call("rendre_partition", map[string]any{"chordpro": src, "remarques": []string{}}, 0))
-	res, err := f.agent(nil).Run(context.Background(), Request{Pasted: "x"}, func(string) {})
+	res, err := f.agent(nil).Run(context.Background(), Request{Pasted: "x"}, StepFunc(func(string) {}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +269,7 @@ func TestLirePageSansAdresse(t *testing.T) {
 		call("rendre_partition", map[string]any{"chordpro": valide, "remarques": []string{}}, 0),
 	)
 	var steps []string
-	if _, err := f.agent(nil).Run(context.Background(), Request{Pasted: "x"}, func(s string) { steps = append(steps, s) }); err != nil {
+	if _, err := f.agent(nil).Run(context.Background(), Request{Pasted: "x"}, StepFunc(func(s string) { steps = append(steps, s) })); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(f.toolResult(1), "déjà joints") || strings.Contains(strings.Join(steps, "|"), "feuille.jpg") {
@@ -282,6 +283,40 @@ func TestPromptChordSources(t *testing.T) {
 	for _, want := range []string{"ne cherche jamais d'autres accords", "Aucun accord dans les sources : accords repris de"} {
 		if !strings.Contains(systemPrompt, want) {
 			t.Errorf("consigne sans %q", want)
+		}
+	}
+}
+
+// La consommation est publiée après chaque appel au modèle.
+type usageRec struct{ tokens []int }
+
+func (u *usageRec) Step(string)                 {}
+func (u *usageRec) Usage(tokens int, _ float64) { u.tokens = append(u.tokens, tokens) }
+
+func TestAgentConsommationEnDirect(t *testing.T) {
+	withUsage := func(r string, tokens int) string {
+		var m map[string]any
+		json.Unmarshal([]byte(r), &m)
+		m["usage"].(map[string]any)["prompt_tokens"] = tokens
+		b, _ := json.Marshal(m)
+		return string(b)
+	}
+	f := newFakeRouter(t,
+		withUsage(call("rechercher", map[string]any{"requete": "q"}, 0.001), 100),
+		withUsage(text("réponse", 0.002), 50),
+		withUsage(call("rendre_partition", map[string]any{"chordpro": valide, "remarques": []string{}}, 0.003), 200),
+	)
+	u := &usageRec{}
+	res, err := f.agent(nil).Run(context.Background(), Request{Pasted: "x", Model: "autre/modele"}, u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []int{100, 150, 350}; fmt.Sprint(u.tokens) != fmt.Sprint(want) || res.Tokens != 350 {
+		t.Errorf("jetons publiés : %v, total %d", u.tokens, res.Tokens)
+	}
+	for i, req := range f.requests {
+		if req["model"] != "autre/modele" {
+			t.Errorf("appel %d : modèle %v", i, req["model"])
 		}
 	}
 }

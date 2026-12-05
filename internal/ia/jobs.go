@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sort"
 	"sync"
@@ -14,7 +15,7 @@ import (
 // Limites des tâches.
 const (
 	MaxRunning = 2               // générations simultanées
-	JobTimeout = 4 * time.Minute // durée maximale d'une génération
+	JobTimeout = 8 * time.Minute // durée maximale d'une génération
 	JobTTL     = time.Hour       // conservation après la fin
 )
 
@@ -23,7 +24,7 @@ var ErrBusy = errors.New("Une génération est déjà en cours : attendez sa fin
 
 // Runner exécute une demande (l'Agent, ou un faux dans les tests).
 type Runner interface {
-	Run(ctx context.Context, req Request, progress func(string)) (*Result, error)
+	Run(ctx context.Context, req Request, progress Progress) (*Result, error)
 }
 
 // État d'une tâche.
@@ -32,7 +33,7 @@ const (
 	StateDone      = "terminée"
 	StateInvalid   = "invalide" // partition rendue mais invalide : ouvrable quand même
 	StateFailed    = "échec"
-	StateCancelled = "annulée"
+	StateCancelled = "arrêtée"
 )
 
 // Job est une génération en arrière-plan.
@@ -41,10 +42,14 @@ type job struct {
 	label     string
 	pieces    int
 	started   time.Time
+	model     string
+	retry     Retry
 
 	mu     sync.Mutex
 	state  string
 	steps  []string
+	tokens int
+	cost   float64
 	result *Result
 	err    string
 	ended  time.Time
@@ -62,16 +67,28 @@ type Snapshot struct {
 	Problems []string  `json:"problems,omitempty"`
 	Notes    []string  `json:"notes,omitempty"`
 	Links    []Link    `json:"links,omitempty"`
-	Cost     float64   `json:"cost"`
+	Cost     float64   `json:"cost"`   // en dollars, à jour pendant la génération
+	Tokens   int       `json:"tokens"` // jetons lus et produits, à jour aussi
+	Model    string    `json:"model"`
 	Started  time.Time `json:"started"`
 	Result   *Result   `json:"-"`
+	Retry    Retry     `json:"-"`
+}
+
+// Retry garde les champs de texte d'une demande, pour la relancer avec des
+// précisions (les photos et fichiers ne sont pas conservés).
+type Retry struct {
+	Link, Pasted, Instruction, Model string
+	Melody                           bool
+	Pieces                           int // photos et fichiers, à rajouter
 }
 
 func (j *job) snapshot() Snapshot {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	s := Snapshot{ID: j.id, Label: j.label, State: j.state, Done: j.state != StateRunning,
-		Steps: append([]string(nil), j.steps...), Error: j.err, Started: j.started, Result: j.result}
+		Steps: append([]string(nil), j.steps...), Error: j.err, Started: j.started, Result: j.result,
+		Cost: j.cost, Tokens: j.tokens, Model: j.model, Retry: j.retry}
 	if j.result != nil {
 		s.Problems, s.Notes, s.Links, s.Cost = j.result.Problems, j.result.Notes, j.result.Links, j.result.Cost
 	}
@@ -124,24 +141,18 @@ func (js *Jobs) Start(owner string, req Request, label string) (string, error) {
 		return "", ErrBusy
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), js.timeout)
-	j := &job{id: newID(), owner: owner, label: label, pieces: len(req.Sources), started: js.now(), state: StateRunning, cancel: cancel}
+	j := &job{id: newID(), owner: owner, label: label, pieces: len(req.Sources), started: js.now(), state: StateRunning, cancel: cancel,
+		model: req.Model, retry: Retry{Link: req.URL, Pasted: req.Pasted, Instruction: req.Instruction, Model: req.Model, Melody: req.Melody, Pieces: len(req.Sources)}}
 	js.jobs[j.id] = j
 	js.mu.Unlock()
 
-	js.log.Info("génération IA lancée", "tache", j.id[:8], "pieces", j.pieces, "lien", req.URL != "", "texte", req.Pasted != "")
+	js.log.Info("génération IA lancée", "tache", j.id[:8], "modele", req.Model, "pieces", j.pieces, "lien", req.URL != "", "texte", req.Pasted != "")
 	go js.run(ctx, cancel, j, req)
 	return j.id, nil
 }
 
 func (js *Jobs) run(ctx context.Context, cancel context.CancelFunc, j *job, req Request) {
 	defer cancel()
-	progress := func(step string) {
-		j.mu.Lock()
-		defer j.mu.Unlock()
-		if j.state == StateRunning {
-			j.steps = append(j.steps, step)
-		}
-	}
 	var (
 		res *Result
 		err error
@@ -153,19 +164,22 @@ func (js *Jobs) run(ctx context.Context, cancel context.CancelFunc, j *job, req 
 				err = errors.New("Erreur interne pendant la génération.")
 			}
 		}()
-		res, err = js.runner.Run(ctx, req, progress)
+		res, err = js.runner.Run(ctx, req, j)
 	}()
 
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	j.ended = js.now()
-	attrs := []any{"tache", j.id[:8], "duree", j.ended.Sub(j.started).Round(time.Second).String()}
+	if res != nil && res.Tokens >= j.tokens {
+		j.tokens, j.cost = res.Tokens, res.Cost
+	}
+	attrs := []any{"tache", j.id[:8], "duree", j.ended.Sub(j.started).Round(time.Second).String(), "cout", j.cost, "jetons", j.tokens}
 	if res != nil {
-		attrs = append(attrs, "cout", res.Cost, "appels", res.Calls, "jetons", res.Tokens, "plus_long", res.Slowest.Round(time.Second).String())
+		attrs = append(attrs, "appels", res.Calls, "plus_long", res.Slowest.Round(time.Second).String())
 	}
 	switch {
 	case j.state == StateCancelled:
-		js.log.Info("génération IA annulée", attrs...)
+		js.log.Info("génération IA arrêtée", attrs...)
 		return
 	case err == nil:
 		j.state, j.result = StateDone, res
@@ -175,7 +189,7 @@ func (js *Jobs) run(ctx context.Context, cancel context.CancelFunc, j *job, req 
 		j.err = "La partition produite reste invalide après correction."
 		js.log.Warn("génération IA : partition invalide", append(attrs, "problemes", len(res.Problems))...)
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		j.state, j.err = StateFailed, "La génération a pris trop de temps (4 minutes au maximum). Réessayez avec moins de sources."
+		j.state, j.err = StateFailed, fmt.Sprintf("La génération a pris trop de temps (%d minutes au maximum). Réessayez avec moins de sources, ou précisez la consigne.", int(js.timeout.Minutes()))
 		js.log.Warn("génération IA : délai dépassé", attrs...)
 	default:
 		j.state, j.err = StateFailed, err.Error()
@@ -185,6 +199,23 @@ func (js *Jobs) run(ctx context.Context, cancel context.CancelFunc, j *job, req 
 		}
 		js.log.Warn("génération IA : échec", append(attrs, "erreur", err.Error())...)
 	}
+}
+
+// Step ajoute une étape (Progress).
+func (j *job) Step(step string) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.state == StateRunning {
+		j.steps = append(j.steps, step)
+	}
+}
+
+// Usage met à jour la consommation (Progress), même après l'arrêt : les
+// appels en cours au moment de l'arrêt sont facturés.
+func (j *job) Usage(tokens int, cost float64) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.tokens, j.cost = tokens, cost
 }
 
 // get renvoie une tâche de la session, nil sinon.
@@ -218,7 +249,7 @@ func (js *Jobs) Cancel(owner, id string) bool {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if j.state == StateRunning {
-		j.state, j.err, j.ended = StateCancelled, "Génération annulée.", js.now()
+		j.state, j.err, j.ended = StateCancelled, "IA arrêtée.", js.now()
 		j.cancel()
 	}
 	return true
