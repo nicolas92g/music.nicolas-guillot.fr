@@ -93,7 +93,7 @@ if ((INSTALLER)); then
   mkdir -p "$P/songs" "$P/sauvegardes" "$HOME/.config/rclone" "$HOME/.cache/rclone"
   if ((AVEC_PARTITIONS)); then
     tar -xzf "$D/songs.tgz" -C "$P/songs"
-    echo "partitions copiées : $(find "$P/songs" -maxdepth 1 -name '*.cho' | wc -l)"
+    echo "partitions copiées : $(find "$P/songs" -maxdepth 2 -path "$P/songs/.*" -prune -o -name '*.cho' -print | wc -l)"
   fi
   if [[ -f $P/.env ]]; then
     echo ".env déjà présent : conservé"

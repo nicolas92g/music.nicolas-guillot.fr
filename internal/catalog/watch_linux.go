@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"time"
 	"unsafe"
 
@@ -32,11 +33,28 @@ func (c *Catalog) inotify(ctx context.Context) error {
 		return err
 	}
 	defer unix.Close(fd)
-	if _, err := unix.InotifyAddWatch(fd, c.dir, watchMask); err != nil {
+	root, err := unix.InotifyAddWatch(fd, c.dir, watchMask)
+	if err != nil {
 		return err
 	}
 	c.log.Info("surveillance des partitions activée", "dossier", c.dir)
-	c.sync() // changements survenus entre le chargement et la surveillance
+	// inotify n'est pas récursif : chaque sous-dossier d'artiste est suivi
+	// à part, après chaque synchronisation (un dossier créé entre-temps
+	// produit un événement sur la racine, donc une synchronisation qui le
+	// lit en entier).
+	syncAndWatch := func() {
+		c.sync()
+		dirs, err := c.subdirs()
+		if err != nil {
+			return
+		}
+		for _, d := range dirs {
+			// Sans effet sur un dossier déjà suivi ; un échec (dossier
+			// disparu) est rattrapé à la prochaine synchronisation.
+			_, _ = unix.InotifyAddWatch(fd, filepath.Join(c.dir, d), watchMask)
+		}
+	}
+	syncAndWatch() // changements survenus entre le chargement et la surveillance
 
 	buf := make([]byte, 64<<10)
 	var due time.Time // synchronisation en attente
@@ -59,7 +77,7 @@ func (c *Catalog) inotify(ctx context.Context) error {
 			if err != nil && !errors.Is(err, unix.EAGAIN) {
 				return err
 			}
-			if gone := dirGone(buf[:max(r, 0)]); gone {
+			if gone := dirGone(buf[:max(r, 0)], int32(root)); gone {
 				return errors.New("dossier des partitions supprimé ou déplacé")
 			}
 			due = time.Now().Add(debounce)
@@ -67,17 +85,18 @@ func (c *Catalog) inotify(ctx context.Context) error {
 		}
 		if !due.IsZero() && !time.Now().Before(due) {
 			due = time.Time{}
-			c.sync()
+			syncAndWatch()
 		}
 	}
 }
 
 // dirGone indique si les événements lus signalent la disparition du dossier
-// surveillé lui-même.
-func dirGone(buf []byte) bool {
+// des partitions lui-même (descripteur root) ; celle d'un sous-dossier
+// d'artiste est un changement ordinaire.
+func dirGone(buf []byte, root int32) bool {
 	for off := 0; off+unix.SizeofInotifyEvent <= len(buf); {
 		ev := (*unix.InotifyEvent)(unsafe.Pointer(&buf[off]))
-		if ev.Mask&(unix.IN_DELETE_SELF|unix.IN_MOVE_SELF|unix.IN_IGNORED) != 0 {
+		if ev.Wd == root && ev.Mask&(unix.IN_DELETE_SELF|unix.IN_MOVE_SELF|unix.IN_IGNORED) != 0 {
 			return true
 		}
 		off += unix.SizeofInotifyEvent + int(ev.Len)

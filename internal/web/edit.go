@@ -43,11 +43,11 @@ func (s *Server) routeEditing() {
 	s.mux.HandleFunc("POST /deconnexion", s.editing(s.admin(s.handleLogout)))
 	s.mux.HandleFunc("GET /nouvelle", s.editing(s.admin(s.handleNewForm)))
 	s.mux.HandleFunc("POST /nouvelle", s.editing(s.admin(s.handleCreate)))
-	s.mux.HandleFunc("GET /chanson/{id}/modifier", s.editing(s.admin(s.handleEditForm)))
-	s.mux.HandleFunc("POST /chanson/{id}/modifier", s.editing(s.admin(s.handleSave)))
-	s.mux.HandleFunc("GET /chanson/{id}/supprimer", s.editing(s.admin(s.handleDeleteForm)))
-	s.mux.HandleFunc("POST /chanson/{id}/supprimer", s.editing(s.admin(s.handleDelete)))
-	s.mux.HandleFunc("POST /chanson/{id}/favori", s.editing(s.admin(s.handleFavorite)))
+	s.songs.HandleFunc("GET /{artiste}/{titre}/modifier", s.editing(s.admin(s.handleEditForm)))
+	s.songs.HandleFunc("POST /{artiste}/{titre}/modifier", s.editing(s.admin(s.handleSave)))
+	s.songs.HandleFunc("GET /{artiste}/{titre}/supprimer", s.editing(s.admin(s.handleDeleteForm)))
+	s.songs.HandleFunc("POST /{artiste}/{titre}/supprimer", s.editing(s.admin(s.handleDelete)))
+	s.songs.HandleFunc("POST /{artiste}/{titre}/favori", s.editing(s.admin(s.handleFavorite)))
 }
 
 func (s *Server) editing(next http.HandlerFunc) http.HandlerFunc {
@@ -194,7 +194,7 @@ type editorPage struct {
 }
 
 func (s *Server) handleEditForm(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
+	id := songID(r)
 	text, version, err := s.store.Read(id)
 	if err != nil {
 		s.storeError(w, r, err)
@@ -206,7 +206,7 @@ func (s *Server) handleEditForm(w http.ResponseWriter, r *http.Request) {
 func (s *Server) editorFor(id, text, version string) *editorPage {
 	p := &editorPage{Title: "Nouvelle chanson", Action: "/nouvelle", Cancel: "/", Text: text, Version: version}
 	if id != "" {
-		p.ID, p.Action, p.Cancel = id, "/chanson/"+id+"/modifier", "/chanson/"+id
+		p.ID, p.Action, p.Cancel = id, "/"+id+"/modifier", "/"+id
 		p.Title = "Modifier"
 		if song, ok := s.cat.Song(id); ok {
 			p.Title = "Modifier « " + song.Title + " »"
@@ -239,13 +239,19 @@ func (s *Server) check(w http.ResponseWriter, r *http.Request, page *editorPage)
 }
 
 func (s *Server) handleSave(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
+	id := songID(r)
 	page := s.editorFor(id, submittedText(r), r.PostFormValue("version"))
 	song := s.check(w, r, page)
 	if song == nil {
 		return
 	}
-	err := s.store.Save(id, page.Text, page.Version, r.PostFormValue("forcer") == "1")
+	newID, err := s.store.Save(id, page.Text, page.Version, r.PostFormValue("forcer") == "1")
+	if errors.Is(err, store.ErrNotMoved) {
+		// Enregistrée, mais restée dans l'ancien dossier : le prochain
+		// rangement réessaiera.
+		s.log.Warn("chanson enregistrée sans changer de dossier", "chanson", id, "erreur", err)
+		err = nil
+	}
 	switch {
 	case errors.Is(err, store.ErrConflict):
 		page.Conflict = true
@@ -260,10 +266,14 @@ func (s *Server) handleSave(w http.ResponseWriter, r *http.Request) {
 		s.render(w, r, http.StatusInternalServerError, "editor.html", page)
 		return
 	}
-	song.ID = id
+	if newID != id {
+		s.cat.Remove(id)
+		s.log.Info("chanson déplacée", "avant", id, "après", newID)
+	}
+	song.ID = newID
 	s.cat.Put(song)
-	s.log.Info("chanson enregistrée", "chanson", id)
-	http.Redirect(w, r, "/chanson/"+id, http.StatusSeeOther)
+	s.log.Info("chanson enregistrée", "chanson", newID)
+	http.Redirect(w, r, "/"+newID, http.StatusSeeOther)
 }
 
 func (s *Server) handleNewForm(w http.ResponseWriter, r *http.Request) {
@@ -286,7 +296,7 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 	song.ID = id
 	s.cat.Put(song)
 	s.log.Info("chanson créée", "chanson", id)
-	http.Redirect(w, r, "/chanson/"+id, http.StatusSeeOther)
+	http.Redirect(w, r, "/"+id, http.StatusSeeOther)
 }
 
 // --- Suppression -----------------------------------------------------------------
@@ -298,7 +308,7 @@ type deletePage struct {
 }
 
 func (s *Server) handleDeleteForm(w http.ResponseWriter, r *http.Request) {
-	song, ok := s.cat.Song(r.PathValue("id"))
+	song, ok := s.cat.Song(songID(r))
 	if !ok {
 		s.notFoundMsg(w, r, "Cette chanson est introuvable.")
 		return
@@ -307,7 +317,7 @@ func (s *Server) handleDeleteForm(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
+	id := songID(r)
 	dest, err := s.store.Trash(id)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrInvalidID) {
@@ -328,7 +338,7 @@ func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
 // handleFavorite pose ou retire la marque favori (état explicite : favori=1
 // ou 0), puis revient à la page d'origine.
 func (s *Server) handleFavorite(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
+	id := songID(r)
 	fav := r.PostFormValue("favori") == "1"
 	text, err := s.store.SetFavorite(id, fav)
 	if err != nil {
@@ -352,7 +362,7 @@ func (s *Server) handleFavorite(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, `{"favori":%t}`, fav)
 		return
 	}
-	ret := "/chanson/" + id
+	ret := "/" + id
 	if v := r.PostFormValue("retour"); v != "" {
 		ret = auth.SafeNext(v)
 	}

@@ -59,16 +59,39 @@ func loadPassword(path string, log *slog.Logger) []byte {
 	return hash
 }
 
+// tidy range les partitions mal placées dans le dossier de leur artiste et
+// journalise ce qui a été déplacé ou laissé en place.
+func tidy(st *store.Store, log *slog.Logger) {
+	r, err := st.Tidy()
+	for _, m := range r.Moved {
+		log.Info("partition rangée", "avant", m[0], "après", m[1])
+	}
+	for _, f := range r.Skipped {
+		log.Warn("partition illisible laissée à la racine", "fichier", f)
+	}
+	if err != nil {
+		log.Warn("rangement des partitions", "erreur", err)
+	}
+}
+
 func run(addr, songsDir, passwordFile string, log *slog.Logger) error {
+	// Les partitions sont rangées par artiste (songs/<artiste>/<titre>.cho) :
+	// les fichiers mal placés (anciens fichiers à plat, ajouts à la main) le
+	// sont avant le chargement, puis à chaque changement détecté.
+	st := store.New(songsDir)
+	if _, err := os.Stat(songsDir); err == nil {
+		tidy(st, log)
+	}
 	cat, err := catalog.Load(songsDir, log)
 	if err != nil {
 		return err
 	}
+	cat.SetBeforeSync(func() { tidy(st, log) })
 	log.Info("partitions chargées", "dossier", songsDir, "chansons", cat.Len())
 
 	handler, err := web.New(cat, log, web.Options{
 		PasswordHash: loadPassword(passwordFile, log),
-		Store:        store.New(songsDir),
+		Store:        st,
 	})
 	if err != nil {
 		return err

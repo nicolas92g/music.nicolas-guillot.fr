@@ -40,10 +40,20 @@ type Catalog struct {
 	artists []Group
 	styles  []Group
 
-	dir    string
-	log    *slog.Logger
-	syncMu sync.Mutex           // sérialise Sync
-	files  map[string]fileState // état des fichiers au dernier Sync, par identifiant
+	dir        string
+	log        *slog.Logger
+	syncMu     sync.Mutex           // sérialise Sync
+	files      map[string]fileState // état des fichiers au dernier Sync, par identifiant
+	beforeSync func()               // appelée en tête de chaque Sync (rangement)
+}
+
+// SetBeforeSync installe une fonction appelée au début de chaque Sync : le
+// rangement des fichiers mal placés, fourni par le magasin (qui dépend de ce
+// paquet et ne peut donc pas être appelé directement).
+func (c *Catalog) SetBeforeSync(f func()) {
+	c.syncMu.Lock()
+	defer c.syncMu.Unlock()
+	c.beforeSync = f
 }
 
 // fileState résume un fichier pour détecter ses modifications sans le relire.
@@ -70,48 +80,60 @@ func Load(dir string, log *slog.Logger) (*Catalog, error) {
 
 // Sync met le catalogue en accord avec le dossier : les fichiers .cho
 // nouveaux ou modifiés (date ou taille) sont relus, les disparus retirés.
-// Les fichiers inchangés ne sont pas relus. Une chanson dont le fichier
-// devient invalide garde sa dernière version valide.
+// Seuls les fichiers des sous-dossiers d'artiste sont des chansons, avec pour
+// identifiant « dossier/nom » ; la racine, les dossiers cachés (corbeille) et
+// les niveaux plus profonds sont ignorés. Les fichiers inchangés ne sont pas
+// relus. Une chanson dont le fichier devient invalide garde sa dernière
+// version valide.
 func (c *Catalog) Sync() error {
 	c.syncMu.Lock()
 	defer c.syncMu.Unlock()
-	entries, err := os.ReadDir(c.dir)
-	if err != nil {
-		return fmt.Errorf("lecture du dossier des partitions : %w", err)
+	if c.beforeSync != nil {
+		c.beforeSync()
 	}
-	seen := make(map[string]bool, len(entries))
+	dirs, err := c.subdirs()
+	if err != nil {
+		return err
+	}
+	seen := map[string]bool{}
 	var puts []*chordpro.Song
-	for _, e := range entries {
-		ext := filepath.Ext(e.Name())
-		if e.IsDir() || !strings.EqualFold(ext, ".cho") {
-			continue
-		}
-		info, err := e.Info()
+	for _, d := range dirs {
+		entries, err := os.ReadDir(filepath.Join(c.dir, d))
 		if err != nil {
-			continue // fichier disparu entre-temps : il sera retiré au prochain passage
+			continue // dossier disparu entre-temps
 		}
-		id := strings.TrimSuffix(e.Name(), ext)
-		seen[id] = true
-		state := fileState{mod: info.ModTime(), size: info.Size()}
-		if old, ok := c.files[id]; ok && old.same(state) {
-			continue
-		}
-		// Mémorisé même en cas d'erreur : l'avertissement n'est pas répété
-		// tant que le fichier ne change pas.
-		c.files[id] = state
-		path := filepath.Join(c.dir, e.Name())
-		song, err := parseFile(path)
-		if err != nil {
-			if _, loaded := c.Song(id); loaded {
-				c.log.Warn("partition invalide, dernière version valide conservée", "fichier", path, "erreur", err)
-			} else {
-				c.log.Warn("partition ignorée", "fichier", path, "erreur", err)
+		for _, e := range entries {
+			ext := filepath.Ext(e.Name())
+			if e.IsDir() || !strings.EqualFold(ext, ".cho") || strings.HasPrefix(e.Name(), ".") {
+				continue
 			}
-			continue
+			info, err := e.Info()
+			if err != nil {
+				continue // fichier disparu entre-temps : il sera retiré au prochain passage
+			}
+			id := d + "/" + strings.TrimSuffix(e.Name(), ext)
+			seen[id] = true
+			state := fileState{mod: info.ModTime(), size: info.Size()}
+			if old, ok := c.files[id]; ok && old.same(state) {
+				continue
+			}
+			// Mémorisé même en cas d'erreur : l'avertissement n'est pas répété
+			// tant que le fichier ne change pas.
+			c.files[id] = state
+			path := filepath.Join(c.dir, d, e.Name())
+			song, err := parseFile(path)
+			if err != nil {
+				if _, loaded := c.Song(id); loaded {
+					c.log.Warn("partition invalide, dernière version valide conservée", "fichier", path, "erreur", err)
+				} else {
+					c.log.Warn("partition ignorée", "fichier", path, "erreur", err)
+				}
+				continue
+			}
+			song.ID = id
+			warnInvalidChords(c.log, path, song)
+			puts = append(puts, song)
 		}
-		song.ID = id
-		warnInvalidChords(c.log, path, song)
-		puts = append(puts, song)
 	}
 	var removes []string
 	for id := range c.files {
@@ -123,6 +145,24 @@ func (c *Catalog) Sync() error {
 	c.apply(puts, removes)
 	return nil
 }
+
+// subdirs renvoie les sous-dossiers visibles du dossier des partitions.
+func (c *Catalog) subdirs() ([]string, error) {
+	entries, err := os.ReadDir(c.dir)
+	if err != nil {
+		return nil, fmt.Errorf("lecture du dossier des partitions : %w", err)
+	}
+	var dirs []string
+	for _, e := range entries {
+		if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
+			dirs = append(dirs, e.Name())
+		}
+	}
+	return dirs, nil
+}
+
+// Dir renvoie le dossier des partitions.
+func (c *Catalog) Dir() string { return c.dir }
 
 // apply ajoute, remplace et retire des chansons avec un seul recalcul des
 // index.

@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"partitions/internal/auth"
 	"partitions/internal/catalog"
@@ -39,6 +40,7 @@ type Server struct {
 	log      *slog.Logger
 	pages    map[string]*template.Template
 	mux      *http.ServeMux
+	songs    *http.ServeMux // pages de chanson, /artiste/titre…
 	hash     []byte
 	store    *store.Store
 	sessions *auth.Sessions
@@ -63,7 +65,7 @@ func New(cat *catalog.Catalog, log *slog.Logger, opts Options) (*Server, error) 
 		// ancienne version en cache.
 		"asset": func(name string) string { return "/static/" + name + "?v=" + version },
 	}
-	s := &Server{cat: cat, log: log, pages: map[string]*template.Template{}, mux: http.NewServeMux(),
+	s := &Server{cat: cat, log: log, pages: map[string]*template.Template{}, mux: http.NewServeMux(), songs: http.NewServeMux(),
 		hash: opts.PasswordHash, store: opts.Store, sessions: auth.NewSessions(), limiter: auth.NewLimiter()}
 	for _, name := range []string{"songs.html", "song.html", "groups.html", "group.html", "notfound.html",
 		"login.html", "editor.html", "delete.html"} {
@@ -82,13 +84,19 @@ func New(cat *catalog.Catalog, log *slog.Logger, opts Options) (*Server, error) 
 	s.mux.Handle("GET /static/", staticCache(version, files))
 
 	s.mux.HandleFunc("GET /{$}", s.handleSongs)
-	s.mux.HandleFunc("GET /chanson/{id}", s.handleSong)
+	s.mux.HandleFunc("GET /chanson/{id}", s.handleOldSongURL)
 	s.mux.HandleFunc("GET /artistes", s.handleGroups("Artistes", "artiste", cat.Artists))
 	s.mux.HandleFunc("GET /artiste/{slug}", s.handleGroup("artiste", cat.Artist))
 	s.mux.HandleFunc("GET /styles", s.handleGroups("Styles", "style", cat.Styles))
 	s.mux.HandleFunc("GET /style/{slug}", s.handleGroup("style", cat.Style))
+	// Les chansons (/artiste/titre…) ont leur propre routeur : dans le
+	// routeur principal, ces motifs entreraient en conflit avec /static/.
+	// Les routes fixes ci-dessus sont donc prioritaires, d'où les noms de
+	// dossier d'artiste réservés (catalog.ArtistDir).
+	s.songs.HandleFunc("GET /{artiste}/{titre}", s.handleSong)
 	s.routeEditing()
-	s.mux.HandleFunc("GET /", s.notFound)
+	s.songs.HandleFunc("/", s.notFound)
+	s.mux.Handle("/", s.songs)
 	return s, nil
 }
 
@@ -216,14 +224,38 @@ func (s *Server) handleSongs(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, http.StatusOK, "songs.html", &songsPage{Title: "Chansons", Songs: s.cat.Songs()})
 }
 
+// songID renvoie l'identifiant « artiste/titre » d'une adresse de chanson.
+func songID(r *http.Request) string { return r.PathValue("artiste") + "/" + r.PathValue("titre") }
+
 func (s *Server) handleSong(w http.ResponseWriter, r *http.Request) {
-	song, ok := s.cat.Song(r.PathValue("id"))
+	song, ok := s.cat.Song(songID(r))
 	if !ok {
 		s.notFoundMsg(w, r, "Cette chanson est introuvable.")
 		return
 	}
 	view := newSongView(song)
 	s.render(w, r, http.StatusOK, "song.html", &view)
+}
+
+// handleOldSongURL redirige une ancienne adresse /chanson/<titre> vers
+// /<artiste>/<titre>, si une seule chanson porte ce nom de fichier.
+func (s *Server) handleOldSongURL(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("id")
+	var found string
+	for _, song := range s.cat.Songs() {
+		if _, base, _ := strings.Cut(song.ID, "/"); base == name {
+			if found != "" {
+				found = ""
+				break // ambigu
+			}
+			found = song.ID
+		}
+	}
+	if found == "" {
+		s.notFoundMsg(w, r, "Cette chanson est introuvable.")
+		return
+	}
+	http.Redirect(w, r, "/"+found, http.StatusMovedPermanently)
 }
 
 type groupsPage struct {

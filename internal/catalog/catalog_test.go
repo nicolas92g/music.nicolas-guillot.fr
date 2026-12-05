@@ -17,6 +17,7 @@ func writeFiles(t *testing.T, files map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
 	for name, content := range files {
+		os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755)
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -46,15 +47,15 @@ func load(t *testing.T, files map[string]string) (*Catalog, string) {
 
 func TestChargementDesFichiersCho(t *testing.T) {
 	c, logs := load(t, map[string]string{
-		"a.cho":          "{title: A}",
-		"b.cho":          "{title: B}",
-		"notes.txt":      "{title: Pas une chanson}",
-		"sans-titre.cho": "{artist: Moi}\n[G]La",
+		"d/a.cho":          "{title: A}",
+		"d/b.cho":          "{title: B}",
+		"notes.txt":        "{title: Pas une chanson}",
+		"d/sans-titre.cho": "{artist: Moi}\n[G]La",
 	})
 	if c.Len() != 2 {
 		t.Fatalf("%d chansons, attendu 2 : %v", c.Len(), titles(c.Songs()))
 	}
-	for _, id := range []string{"a", "b"} {
+	for _, id := range []string{"d/a", "d/b"} {
 		if _, ok := c.Song(id); !ok {
 			t.Errorf("chanson %q absente", id)
 		}
@@ -65,9 +66,9 @@ func TestChargementDesFichiersCho(t *testing.T) {
 }
 
 func TestIdentifiantDeriveDuNomDeFichier(t *testing.T) {
-	c, _ := load(t, map[string]string{"le-vent-du-nord.cho": "{title: Le vent du nord}"})
-	s, ok := c.Song("le-vent-du-nord")
-	if !ok || s.ID != "le-vent-du-nord" {
+	c, _ := load(t, map[string]string{"d/le-vent-du-nord.cho": "{title: Le vent du nord}"})
+	s, ok := c.Song("d/le-vent-du-nord")
+	if !ok || s.ID != "d/le-vent-du-nord" {
 		t.Errorf("identifiant inattendu : %+v", s)
 	}
 }
@@ -82,9 +83,9 @@ func TestDossierInexistant(t *testing.T) {
 
 func TestTriAlphabetique(t *testing.T) {
 	c, _ := load(t, map[string]string{
-		"1.cho": "{title: Été indien}",
-		"2.cho": "{title: Avril}",
-		"3.cho": "{title: ballade}",
+		"d/1.cho": "{title: Été indien}",
+		"d/2.cho": "{title: Avril}",
+		"d/3.cho": "{title: ballade}",
 	})
 	want := []string{"Avril", "ballade", "Été indien"}
 	if got := titles(c.Songs()); !reflect.DeepEqual(got, want) {
@@ -126,9 +127,9 @@ func groupSummary(groups []Group) map[string][]string {
 
 func TestChansonsDunArtiste(t *testing.T) {
 	c, _ := load(t, map[string]string{
-		"1.cho": "{title: Deux}\n{artist: Moi}",
-		"2.cho": "{title: Un}\n{artist: Moi}",
-		"3.cho": "{title: Autre}\n{artist: Lui}",
+		"d/1.cho": "{title: Deux}\n{artist: Moi}",
+		"d/2.cho": "{title: Un}\n{artist: Moi}",
+		"d/3.cho": "{title: Autre}\n{artist: Lui}",
 	})
 	g, ok := c.Artist("moi")
 	if !ok || g.Name != "Moi" || !reflect.DeepEqual(titles(g.Songs), []string{"Deux", "Un"}) {
@@ -145,7 +146,7 @@ func TestChansonsDunArtiste(t *testing.T) {
 
 func TestChansonAPlusieursStyles(t *testing.T) {
 	c, _ := load(t, map[string]string{
-		"1.cho": "{title: Mixte}\n{meta: style folk}\n{meta: style rock}",
+		"d/1.cho": "{title: Mixte}\n{meta: style folk}\n{meta: style rock}",
 	})
 	got := groupSummary(c.Styles())
 	want := map[string][]string{"folk": {"Mixte"}, "rock": {"Mixte"}}
@@ -156,8 +157,8 @@ func TestChansonAPlusieursStyles(t *testing.T) {
 
 func TestGroupesSpeciaux(t *testing.T) {
 	c, _ := load(t, map[string]string{
-		"1.cho": "{title: Orpheline}",
-		"2.cho": "{title: Rangée}\n{artist: Moi}\n{meta: style folk}",
+		"d/1.cho": "{title: Orpheline}",
+		"d/2.cho": "{title: Rangée}\n{artist: Moi}\n{meta: style folk}",
 	})
 	artists, styles := c.Artists(), c.Styles()
 	last := artists[len(artists)-1]
@@ -175,8 +176,8 @@ func TestGroupesSpeciaux(t *testing.T) {
 
 func TestRegroupementInsensibleALaCasse(t *testing.T) {
 	c, _ := load(t, map[string]string{
-		"1.cho": "{title: A}\n{artist: moi}",
-		"2.cho": "{title: B}\n{artist: Moi }",
+		"d/1.cho": "{title: A}\n{artist: moi}",
+		"d/2.cho": "{title: B}\n{artist: Moi }",
 	})
 	artists := c.Artists()
 	if len(artists) != 1 || len(artists[0].Songs) != 2 {
@@ -185,7 +186,7 @@ func TestRegroupementInsensibleALaCasse(t *testing.T) {
 }
 
 func TestPutMetAJourLesIndex(t *testing.T) {
-	c, _ := load(t, map[string]string{"1.cho": "{title: A}\n{artist: Moi}"})
+	c, _ := load(t, map[string]string{"d/1.cho": "{title: A}\n{artist: Moi}"})
 	c.Put(&chordpro.Song{ID: "2", Title: "B", Artist: "moi"})
 	g, _ := c.Artist("moi")
 	if c.Len() != 2 || len(g.Songs) != 2 {
@@ -201,7 +202,7 @@ func TestPartitionsDuDepot(t *testing.T) {
 	if _, err := os.Stat(dir); os.IsNotExist(err) {
 		t.Skip("pas de dossier songs/")
 	}
-	files, err := filepath.Glob(filepath.Join(dir, "*.cho"))
+	files, err := filepath.Glob(filepath.Join(dir, "*", "*.cho"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,8 +223,8 @@ func TestPartitionsDuDepot(t *testing.T) {
 
 func TestAccordsInvalidesJournalisesSansPerdreLaChanson(t *testing.T) {
 	c, logs := load(t, map[string]string{
-		"essai.cho": "{title: Essai}\n{key: Sol}\n[Gm]Un [Gx#]deux [Solm]trois [N.C.]quatre\n",
-		"ok.cho":    "{title: Ok}\n[G]Un [C/E]deux\n",
+		"d/essai.cho": "{title: Essai}\n{key: Sol}\n[Gm]Un [Gx#]deux [Solm]trois [N.C.]quatre\n",
+		"d/ok.cho":    "{title: Ok}\n[G]Un [C/E]deux\n",
 	})
 	if c.Len() != 2 {
 		t.Fatalf("les deux chansons doivent rester chargées, obtenu %d", c.Len())
@@ -243,11 +244,11 @@ func TestAccordsInvalidesJournalisesSansPerdreLaChanson(t *testing.T) {
 
 func TestRemoveRetireDesIndex(t *testing.T) {
 	c, _ := load(t, map[string]string{
-		"a.cho": "{title: A}\n{artist: Moi}\n{meta: style folk}",
-		"b.cho": "{title: B}\n{artist: Moi}",
+		"d/a.cho": "{title: A}\n{artist: Moi}\n{meta: style folk}",
+		"d/b.cho": "{title: B}\n{artist: Moi}",
 	})
-	c.Remove("a")
-	if _, ok := c.Song("a"); ok || c.Len() != 1 {
+	c.Remove("d/a")
+	if _, ok := c.Song("d/a"); ok || c.Len() != 1 {
 		t.Errorf("la chanson a doit avoir disparu : %v", titles(c.Songs()))
 	}
 	if g, _ := c.Artist("moi"); len(g.Songs) != 1 {
@@ -256,7 +257,7 @@ func TestRemoveRetireDesIndex(t *testing.T) {
 	if _, ok := c.Style("folk"); ok {
 		t.Error("un style vidé doit disparaître de la navigation")
 	}
-	c.Remove("inconnu") // sans effet
+	c.Remove("d/inconnu") // sans effet
 	if c.Len() != 1 {
 		t.Error("retirer un identifiant inconnu ne doit rien changer")
 	}
@@ -264,10 +265,10 @@ func TestRemoveRetireDesIndex(t *testing.T) {
 
 func TestFavoritesEnTete(t *testing.T) {
 	c, _ := load(t, map[string]string{
-		"1.cho": "{title: Avril}\n{artist: Moi}\n{meta: style folk}",
-		"2.cho": "{title: ballade}\n{artist: Moi}\n{meta: style folk}",
-		"3.cho": "{title: Été indien}\n{meta: favori}\n{artist: Moi}\n{meta: style folk}",
-		"4.cho": "{title: Zèbre}\n{meta: favori}",
+		"d/1.cho": "{title: Avril}\n{artist: Moi}\n{meta: style folk}",
+		"d/2.cho": "{title: ballade}\n{artist: Moi}\n{meta: style folk}",
+		"d/3.cho": "{title: Été indien}\n{meta: favori}\n{artist: Moi}\n{meta: style folk}",
+		"d/4.cho": "{title: Zèbre}\n{meta: favori}",
 	})
 	want := []string{"Été indien", "Zèbre", "Avril", "ballade"}
 	if got := titles(c.Songs()); !reflect.DeepEqual(got, want) {
@@ -279,5 +280,49 @@ func TestFavoritesEnTete(t *testing.T) {
 		if got := titles(g.Songs); !reflect.DeepEqual(got, []string{"Été indien", "Avril", "ballade"}) {
 			t.Errorf("%s : %q, favorite attendue en tête", name, got)
 		}
+	}
+}
+
+func TestArtistDir(t *testing.T) {
+	cases := map[string]string{
+		"Guillaume de Machaut": "guillaume-de-machaut",
+		"  ":                   UnknownArtistSlug,
+		"":                     UnknownArtistSlug,
+		"Style":                "style-2",
+		"STATIC":               "static-2",
+		"Artistes":             "artistes",
+	}
+	for in, want := range cases {
+		if got := ArtistDir(in); got != want {
+			t.Errorf("ArtistDir(%q) = %q, attendu %q", in, got, want)
+		}
+	}
+}
+
+func TestRacineEtNiveauxProfondsIgnores(t *testing.T) {
+	c, _ := load(t, map[string]string{
+		"racine.cho":           "{title: Racine}",
+		"moi/a.cho":            "{title: A}",
+		"moi/archives/d.cho":   "{title: D}",
+		".corbeille/moi/c.cho": "{title: C}",
+		"moi/.cache.cho":       "{title: Cachée}",
+	})
+	if c.Len() != 1 {
+		t.Errorf("seule moi/a doit être chargée : %v", titles(c.Songs()))
+	}
+}
+
+func TestBeforeSyncAppeleeEnTete(t *testing.T) {
+	c, _ := load(t, nil)
+	dir := c.Dir()
+	c.SetBeforeSync(func() {
+		os.MkdirAll(filepath.Join(dir, "moi"), 0o755)
+		os.WriteFile(filepath.Join(dir, "moi", "rangee.cho"), []byte("{title: Rangée}"), 0o644)
+	})
+	if err := c.Sync(); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := c.Song("moi/rangee"); !ok {
+		t.Error("les fichiers rangés par BeforeSync doivent être lus dans la même synchronisation")
 	}
 }

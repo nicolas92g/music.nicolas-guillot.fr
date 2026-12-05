@@ -10,7 +10,9 @@ Petit site web pour consulter des partitions de guitare (paroles + accords). Il 
 
 ## Format des partitions
 
-Chaque chanson est un fichier texte [ChordPro](https://www.chordpro.org/) d'extension `.cho`, placé dans le dossier `songs/`. Le nom du fichier donne l'URL : `songs/le-vent-du-nord.cho` est servi à `/chanson/le-vent-du-nord`.
+Chaque chanson est un fichier texte [ChordPro](https://www.chordpro.org/) d'extension `.cho`, rangé dans le dossier `songs/` par artiste : `songs/<artiste>/<titre>.cho`. Le chemin donne l'URL : `songs/gilles-vigneault/le-vent-du-nord.cho` est servi à `/gilles-vigneault/le-vent-du-nord`. Les anciennes adresses `/chanson/<titre>` redirigent vers la nouvelle.
+
+Le rangement est **automatique** : au démarrage et dès qu'un fichier change, tout `.cho` mal placé (posé à la racine de `songs/`, ou dans le dossier d'un autre artiste) est déplacé dans le dossier de son artiste, sans que son contenu ni son nom changent (`-2`, `-3`… si le nom est déjà pris). Le nom du dossier est celui de l'adresse de la page de l'artiste (minuscules, sans accents, tirets) ; les chansons sans artiste vont dans `_inconnu/`. Il suffit donc de copier un fichier dans `songs/` : il se range tout seul. Changer l'artiste d'une chanson (dans l'éditeur du site ou à la main) déplace son fichier ; changer son titre ne renomme rien. Un fichier illisible ou sans titre reste à la racine, avec un avertissement dans le journal.
 
 ```
 {title: Le vent du nord}          obligatoire ({t: ...} accepté)
@@ -88,7 +90,7 @@ Le lien « Connexion » apparaît alors à droite de l'en-tête. Une fois connec
 - **Validation** : une chanson sans titre, avec un accord ou une tonalité invalide (notation américaine obligatoire dans les fichiers) n'est pas enregistrée.
 - **Conflits** : si le fichier a changé depuis l'ouverture de l'éditeur, l'enregistrement est refusé ; on peut recharger ou forcer.
 - **Identifiant** : il est dérivé du titre à la création (`Été indien` → `ete-indien`) puis ne change plus.
-- **Corbeille** : une chanson supprimée est déplacée dans `songs/.corbeille/`, sous un nom horodaté. Pour la restaurer, replacez le fichier dans `songs/` (sans l'horodatage si vous voulez retrouver la même adresse) : elle réapparaît aussitôt.
+- **Corbeille** : une chanson supprimée est déplacée dans `songs/.corbeille/<artiste>/`, sous un nom horodaté. Pour la restaurer, replacez le fichier dans `songs/` (sans l'horodatage si vous voulez retrouver la même adresse) : il est rangé et réapparaît aussitôt.
 - **Sécurité** : 5 échecs de connexion en 15 minutes bloquent l'adresse IP pendant 15 minutes. Derrière Caddy, l'adresse du client est lue dans `X-Forwarded-For`, que Caddy renseigne par défaut.
 
 ## Tests
@@ -142,7 +144,15 @@ Le script :
 4. l'envoie avec le script de sauvegarde, garde l'ancien binaire en `partitions.old` et redémarre le service (environ une seconde de coupure) ;
 5. vérifie pendant 15 secondes que le site répond. Sinon, il **remet l'ancienne version** en ligne et affiche la fin du journal.
 
-Les partitions, la corbeille, les sauvegardes et le `.env` du Pi ne sont jamais modifiés.
+Les partitions, la corbeille, les sauvegardes et le `.env` du Pi ne sont jamais modifiés par le déploiement (le serveur, lui, range au démarrage les fichiers mal placés, voir « Format des partitions »).
+
+**Revenir à une version d'avant le rangement par artiste** : les anciennes versions ne lisent que les fichiers à la racine de `songs/` et afficheraient un site vide. Remettez d'abord les fichiers à plat, puis l'ancien binaire :
+
+```sh
+cd /opt/partitions
+find songs -mindepth 2 -maxdepth 2 -name '*.cho' -not -path 'songs/.*' -exec mv -n {} songs/ \;
+mv partitions.old partitions && sudo systemctl restart partitions
+```
 
 Sur le Pi :
 
@@ -230,7 +240,7 @@ cmd/partitions/      point d'entrée (options, démarrage, arrêt propre)
 internal/chordpro/   parseur ChordPro et modèle de chanson
 internal/catalog/    chargement du dossier, tri, regroupements artiste/style
 internal/auth/       mot de passe, sessions, limitation des tentatives
-internal/store/      écriture atomique, conflits, création, corbeille
+internal/store/      écriture atomique, conflits, création, rangement par artiste, corbeille
 internal/web/        routes, templates/ et static/ (embarqués dans le binaire)
 internal/web/jstest/ tests de la transposition
 deploy/              déploiement et sauvegarde : scripts, unités systemd, tests

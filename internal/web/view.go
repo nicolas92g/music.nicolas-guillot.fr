@@ -38,6 +38,7 @@ type lineView struct {
 	Comment   string
 	Empty     bool
 	HasChords bool
+	NoLyrics  bool // accords seuls (intro, pont instrumental) : masquée avec les accords
 	Words     [][]chordpro.Segment
 }
 
@@ -68,10 +69,21 @@ func newBlockView(b chordpro.Block) blockView {
 			Comment:   l.Comment,
 			Empty:     l.IsEmpty(),
 			HasChords: l.HasChords(),
+			NoLyrics:  l.HasChords() && noLyrics(l.Segments),
 			Words:     splitWords(l.Segments),
 		})
 	}
 	return bv
+}
+
+// noLyrics indique si une ligne ne contient aucune parole.
+func noLyrics(segs []chordpro.Segment) bool {
+	for _, sg := range segs {
+		if strings.TrimSpace(sg.Text) != "" {
+			return false
+		}
+	}
+	return true
 }
 
 // splitWords regroupe les segments par mot : « [G]Quand le so[Em]leil »

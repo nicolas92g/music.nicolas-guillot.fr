@@ -1,12 +1,14 @@
-// Page chanson : transposition et choix de la notation des accords. Sans
-// JavaScript, la page reste lisible (accords en notation américaine, telle que
-// stockée) et le bloc de commandes reste masqué.
+// Page chanson : affichage des accords, transposition et choix de la notation.
+// Sans JavaScript, la page reste lisible (accords affichés, en notation
+// américaine, telle que stockée) et le bloc de commandes reste masqué.
 //
 // Pour chaque accord on enchaîne : original (data-chord) -> transposition ->
 // traduction. On repart toujours de l'original : aucune dérive possible.
 import { normalizeOffset, transposeChord, transposeKey, translateChord, translateKey } from "./transpose.js";
 
 const STORAGE_KEY = "partitions.notation";
+// Lu aussi par menu.js, qui applique le choix avant l'affichage.
+const CHORDS_KEY = "partitions.accords";
 const DEFAULT_NOTATION = "fr";
 
 // Le choix est mémorisé dans le navigateur ; si le stockage est indisponible
@@ -29,6 +31,17 @@ function saveNotation(value) {
   }
 }
 
+// Accords masqués : classe « sans-accords » sur <html> (voir style.css).
+function setChordsHidden(hidden) {
+  document.documentElement.classList.toggle("sans-accords", hidden);
+  try {
+    if (hidden) localStorage.setItem(CHORDS_KEY, "masques");
+    else localStorage.removeItem(CHORDS_KEY);
+  } catch {
+    /* stockage indisponible */
+  }
+}
+
 const panel = document.querySelector(".transpose");
 if (panel) {
   const chords = document.querySelectorAll("[data-chord]");
@@ -36,6 +49,7 @@ if (panel) {
   const keyName = key ? key.dataset.key : null;
   const display = panel.querySelector(".offset");
   const notationButtons = panel.querySelectorAll("button[data-notation]");
+  const chordsButtons = panel.querySelectorAll("button[data-chords]");
   let offset = 0;
   let notation = loadNotation();
 
@@ -46,6 +60,8 @@ if (panel) {
     if (key) key.textContent = translateKey(transposeKey(keyName, offset), notation);
     display.textContent = offset === 0 ? "" : (offset > 0 ? "+" : "−") + Math.abs(offset);
     for (const b of notationButtons) b.setAttribute("aria-pressed", String(b.dataset.notation === notation));
+    const hidden = document.documentElement.classList.contains("sans-accords");
+    for (const b of chordsButtons) b.setAttribute("aria-pressed", String((b.dataset.chords === "off") === hidden));
   };
 
   panel.addEventListener("click", (e) => {
@@ -53,6 +69,12 @@ if (panel) {
     if (step) {
       const n = Number(step.dataset.step);
       offset = n === 0 ? 0 : normalizeOffset(offset + n);
+      apply();
+      return;
+    }
+    const toggle = e.target.closest("button[data-chords]");
+    if (toggle) {
+      setChordsHidden(toggle.dataset.chords === "off");
       apply();
       return;
     }

@@ -14,15 +14,21 @@ import (
 
 	"partitions/internal/catalog"
 	"partitions/internal/chordpro"
+	"partitions/internal/store"
 )
 
 func newTestServer(t *testing.T, files map[string]string) *Server {
 	t.Helper()
 	dir := t.TempDir()
 	for name, content := range files {
+		os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755)
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
 			t.Fatal(err)
 		}
+	}
+	// Rangement par artiste, comme au démarrage du serveur.
+	if _, err := store.New(dir).Tidy(); err != nil {
+		t.Fatal(err)
 	}
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
 	cat, err := catalog.Load(dir, quiet)
@@ -78,7 +84,7 @@ Quand le so[Em]leil
 
 func TestPageChanson(t *testing.T) {
 	s := newTestServer(t, sample)
-	code, body := get(t, s, "/chanson/avec-capo")
+	code, body := get(t, s, "/moi/avec-capo")
 	if code != http.StatusOK {
 		t.Fatalf("statut %d", code)
 	}
@@ -98,7 +104,7 @@ func TestPageChanson(t *testing.T) {
 
 func TestChansonSansCapo(t *testing.T) {
 	s := newTestServer(t, sample)
-	_, body := get(t, s, "/chanson/sans-capo")
+	_, body := get(t, s, "/moi/sans-capo")
 	if strings.Contains(body, "Capo") {
 		t.Error("aucune indication de capo ne doit être affichée")
 	}
@@ -109,14 +115,14 @@ func TestChansonSansCapo(t *testing.T) {
 
 func TestCapoSansModificationDesAccords(t *testing.T) {
 	s := newTestServer(t, sample)
-	_, body := get(t, s, "/chanson/avec-capo")
+	_, body := get(t, s, "/moi/avec-capo")
 	// Le capo est purement informatif : les accords sont ceux du fichier.
 	mustContain(t, body, `data-chord="G">G<`, `data-chord="C">C<`)
 }
 
 func TestChansonInexistante(t *testing.T) {
 	s := newTestServer(t, sample)
-	code, body := get(t, s, "/chanson/inconnue")
+	code, body := get(t, s, "/_inconnu/inconnue")
 	if code != http.StatusNotFound {
 		t.Errorf("statut %d, attendu 404", code)
 	}
@@ -134,7 +140,7 @@ func TestEnTetesDeSecurite(t *testing.T) {
 
 func TestEchappementHTML(t *testing.T) {
 	s := newTestServer(t, map[string]string{"x.cho": "{title: <script>alert(1)</script>}\n[G]<b>gras</b>\n"})
-	_, body := get(t, s, "/chanson/x")
+	_, body := get(t, s, "/_inconnu/x")
 	if strings.Contains(body, "<script>alert") || strings.Contains(body, "<b>gras") {
 		t.Error("le contenu du fichier doit être échappé")
 	}
@@ -173,7 +179,7 @@ func TestAccueil(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("statut %d", code)
 	}
-	mustContain(t, body, `href="/artistes"`, `href="/styles"`, `href="/chanson/orpheline"`)
+	mustContain(t, body, `href="/artistes"`, `href="/styles"`, `href="/_inconnu/orpheline"`)
 	// Tri alphabétique sans tenir compte des accents ni de la casse.
 	a, b, c := strings.Index(body, "Avec capo"), strings.Index(body, "Sans capo"), strings.Index(body, "Été indien")
 	if !(a < c && c < b) {
@@ -197,8 +203,8 @@ func TestPageArtiste(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("statut %d", code)
 	}
-	mustContain(t, body, "<h1>Moi</h1>", "/chanson/avec-capo", "/chanson/sans-capo")
-	if strings.Contains(body, "/chanson/orpheline") {
+	mustContain(t, body, "<h1>Moi</h1>", "/moi/avec-capo", "/moi/sans-capo")
+	if strings.Contains(body, "/_inconnu/orpheline") {
 		t.Error("la page de l'artiste ne doit lister que ses chansons")
 	}
 }
@@ -211,7 +217,7 @@ func TestStyles(t *testing.T) {
 		`href="/style/_sans-style">Sans style <span class="n">(2)</span>`)
 	for _, path := range []string{"/style/folk", "/style/rock"} {
 		_, page := get(t, s, path)
-		mustContain(t, page, "/chanson/avec-capo")
+		mustContain(t, page, "/moi/avec-capo")
 	}
 }
 
@@ -233,7 +239,7 @@ func TestRessourcesStatiques(t *testing.T) {
 
 func TestRessourcesVersionnees(t *testing.T) {
 	s := newTestServer(t, sample)
-	_, body := get(t, s, "/chanson/avec-capo")
+	_, body := get(t, s, "/moi/avec-capo")
 	m := regexp.MustCompile(`href="/static/style\.css\?v=([0-9a-f]{12})"`).FindStringSubmatch(body)
 	if m == nil || !strings.Contains(body, `src="/static/song.js?v=`+m[1]+`"`) {
 		t.Fatal("les ressources doivent être appelées avec une URL versionnée")
@@ -264,7 +270,7 @@ func TestAccordInvalideSignaleSansDataChord(t *testing.T) {
 	s := newTestServer(t, map[string]string{
 		"faute.cho": "{title: Faute}\n{key: Sol}\n[Gm]Un [Solm]deux [N.C.]trois\n{start_of_grid: Intro}\n| G . . . | Fa . . . |\n{end_of_grid}\n",
 	})
-	code, body := get(t, s, "/chanson/faute")
+	code, body := get(t, s, "/_inconnu/faute")
 	if code != http.StatusOK {
 		t.Fatalf("la chanson doit rester affichée, statut %d", code)
 	}
@@ -285,7 +291,7 @@ func TestAccordInvalideSignaleSansDataChord(t *testing.T) {
 
 func TestChansonValideSansMarquageInvalide(t *testing.T) {
 	s := newTestServer(t, sample)
-	_, body := get(t, s, "/chanson/avec-capo")
+	_, body := get(t, s, "/moi/avec-capo")
 	if strings.Contains(body, "invalid") {
 		t.Error("une chanson valide ne doit contenir aucun marquage d'accord invalide")
 	}
@@ -303,5 +309,66 @@ func TestMenuBurger(t *testing.T) {
 	}
 	if code, js := get(t, s, "/static/menu.js"); code != http.StatusOK || !strings.Contains(js, "aria-expanded") {
 		t.Errorf("menu.js : %d", code)
+	}
+}
+
+func TestAnciennesAdresses(t *testing.T) {
+	s := newTestServer(t, map[string]string{
+		"unique.cho":     "{title: Unique}\n{artist: Moi}\n",
+		"moi/double.cho": "{title: Double}\n{artist: Moi}\n",
+		"lui/double.cho": "{title: Double}\n{artist: Lui}\n",
+	})
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/chanson/unique", nil))
+	if rec.Code != http.StatusMovedPermanently || rec.Header().Get("Location") != "/moi/unique" {
+		t.Errorf("redirection : %d vers %q", rec.Code, rec.Header().Get("Location"))
+	}
+	for _, path := range []string{"/chanson/double", "/chanson/absente"} {
+		if code, _ := get(t, s, path); code != http.StatusNotFound {
+			t.Errorf("%s : code %d, attendu 404", path, code)
+		}
+	}
+}
+
+func TestAdressesDesChansons(t *testing.T) {
+	s := newTestServer(t, map[string]string{
+		"a.cho": "{title: Statique}\n{artist: Static}\n",
+		"b.cho": "{title: Rangée}\n{artist: Guillaume de Machaut}\n",
+	})
+	if code, body := get(t, s, "/static-2/a"); code != 200 || !strings.Contains(body, "Statique") {
+		t.Errorf("dossier réservé : code %d", code)
+	}
+	if code, _ := get(t, s, "/guillaume-de-machaut/b"); code != 200 {
+		t.Errorf("chanson rangée : code %d", code)
+	}
+	// Les pages fixes restent prioritaires ; les adresses inconnues répondent 404.
+	if code, _ := get(t, s, "/static/style.css"); code != 200 {
+		t.Errorf("ressource statique : code %d", code)
+	}
+	for _, path := range []string{"/x", "/a/b/c", "/guillaume-de-machaut/b/inconnu", "/moi/b/modifier"} {
+		if code, _ := get(t, s, path); code != http.StatusNotFound {
+			t.Errorf("%s : code %d, attendu 404", path, code)
+		}
+	}
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/guillaume-de-machaut/b", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("POST sur une chanson : %d, attendu 404", rec.Code)
+	}
+}
+
+func TestBoutonAccords(t *testing.T) {
+	s := newTestServer(t, map[string]string{
+		"a.cho": "{title: A}\n{artist: Moi}\n[G] [C]\n[G]Pa[C]roles\nSans accord\n",
+	})
+	_, body := get(t, s, "/moi/a")
+	mustContain(t, body,
+		`<span class="label">Accords</span>`,
+		`<button type="button" data-chords="on" aria-pressed="true">Afficher</button>`,
+		`<button type="button" data-chords="off" aria-pressed="false">Masquer</button>`,
+		`<span class="label with-chords">Transposer</span>`,
+		`<span class="label with-chords">Notation</span>`)
+	if n := strings.Count(body, "chords-only"); n != 1 {
+		t.Errorf("une seule ligne d'accords seuls attendue, %d trouvées", n)
 	}
 }

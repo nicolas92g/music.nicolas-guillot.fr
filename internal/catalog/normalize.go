@@ -55,3 +55,21 @@ func Slug(name string) string {
 	}
 	return b.String()
 }
+
+// Dossiers d'artiste qui masqueraient une page du site (/artiste/…, /style/…,
+// /chanson/…, /static/…) : ils reçoivent le suffixe « -2 ».
+var reservedDirs = map[string]bool{"artiste": true, "style": true, "chanson": true, "static": true}
+
+// ArtistDir renvoie le nom du sous-dossier où ranger les chansons d'un
+// artiste : son slug (le même que l'adresse de sa page), « _inconnu » sans
+// artiste.
+func ArtistDir(artist string) string {
+	if strings.TrimSpace(artist) == "" {
+		return UnknownArtistSlug
+	}
+	d := Slug(artist)
+	if reservedDirs[d] {
+		d += "-2"
+	}
+	return d
+}

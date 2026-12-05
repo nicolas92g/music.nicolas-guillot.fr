@@ -11,11 +11,18 @@
     {{- if .Song.Key}} <span class="badge">Tonalité : {{if .Song.KeyInvalid}}<span class="key invalid" title="Tonalité invalide">{{.Song.Key}}</span>{{else}}<span class="key" data-key="{{.Song.Key}}">{{.Song.Key}}</span>{{end}}</span>{{end -}}
   </p>
   {{- if .Admin}}
-  <p class="admin-links"><a href="/chanson/{{.Song.ID}}/modifier">Modifier</a> <a href="/chanson/{{.Song.ID}}/supprimer">Supprimer</a></p>
+  <p class="admin-links"><a href="/{{.Song.ID}}/modifier">Modifier</a> <a href="/{{.Song.ID}}/supprimer">Supprimer</a></p>
   {{- end}}
   <div class="transpose" hidden>
-    <span class="label">Transposer</span>
+    <span class="label">Accords</span>
     <span class="controls">
+      <span class="pair chords-toggle" role="group" aria-label="Affichage des accords">
+        <button type="button" data-chords="on" aria-pressed="true">Afficher</button>
+        <button type="button" data-chords="off" aria-pressed="false">Masquer</button>
+      </span>
+    </span>
+    <span class="label with-chords">Transposer</span>
+    <span class="controls with-chords">
       <span class="pair" role="group" aria-label="Transposition">
         <button type="button" data-step="-1" aria-label="Descendre d'un demi-ton">−1</button>
         <button type="button" data-step="1" aria-label="Monter d'un demi-ton">+1</button>
@@ -23,8 +30,8 @@
       <output class="offset" aria-live="polite"></output>
       <button type="button" class="reset" data-step="0">Réinitialiser</button>
     </span>
-    <span class="label">Notation</span>
-    <span class="controls">
+    <span class="label with-chords">Notation</span>
+    <span class="controls with-chords">
       <span class="pair notation" role="group" aria-label="Notation des accords">
         <button type="button" data-notation="fr" aria-pressed="true">FR</button>
         <button type="button" data-notation="us" aria-pressed="false">US</button>
@@ -54,7 +61,7 @@
   {{- else if .Empty}}
   <div class="gap"></div>
   {{- else}}
-  <div class="line{{if .HasChords}} has-chords{{end}}">
+  <div class="line{{if .HasChords}} has-chords{{end}}{{if .NoLyrics}} chords-only{{end}}">
     {{- range $i, $w := .Words}}{{if $i}} {{end}}<span class="w">
       {{- range $w}}<span class="seg"><span class="ch">{{if .Chord}}{{if .InvalidChord}}<span class="c invalid" title="Accord invalide">{{.Chord}}</span>{{else}}<span class="c" data-chord="{{.Chord}}">{{.Chord}}</span>{{end}}{{end}}</span><span class="ly">{{.Text}}</span></span>{{end -}}
     </span>{{end -}}

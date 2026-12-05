@@ -38,6 +38,10 @@ func newEditEnv(t *testing.T, files map[string]string) *editEnv {
 			t.Fatal(err)
 		}
 	}
+	// Rangement par artiste, comme au démarrage du serveur.
+	if _, err := store.New(dir).Tidy(); err != nil {
+		t.Fatal(err)
+	}
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
 	cat, err := catalog.Load(dir, quiet)
 	if err != nil {
@@ -92,7 +96,14 @@ func (e *editEnv) login() (cookie, csrf string) {
 
 func (e *editEnv) file(name string) string {
 	e.t.Helper()
-	b, err := os.ReadFile(filepath.Join(e.dir, name))
+	path := filepath.Join(e.dir, name)
+	if _, err := os.Stat(path); err != nil {
+		// Nom seul : fichier rangé dans un dossier d'artiste.
+		if found, _ := filepath.Glob(filepath.Join(e.dir, "*", name)); len(found) == 1 {
+			path = found[0]
+		}
+	}
+	b, err := os.ReadFile(path)
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -102,7 +113,7 @@ func (e *editEnv) file(name string) string {
 // editorFields extrait la version du formulaire d'édition.
 func (e *editEnv) version(cookie, id string) string {
 	e.t.Helper()
-	page := e.do("GET", "/chanson/"+id+"/modifier", cookie, nil).Body.String()
+	page := e.do("GET", "/"+id+"/modifier", cookie, nil).Body.String()
 	m := regexp.MustCompile(`name="version" value="([^"]*)"`).FindStringSubmatch(page)
 	if m == nil {
 		e.t.Fatal("version introuvable dans l'éditeur")
@@ -120,8 +131,8 @@ func TestEditionDesactiveeSansMotDePasse(t *testing.T) {
 	s := newTestServer(t, exemple) // sans Options : lecture seule
 	for _, c := range []struct{ method, path string }{
 		{"GET", "/connexion"}, {"POST", "/connexion"}, {"GET", "/nouvelle"}, {"POST", "/nouvelle"},
-		{"GET", "/chanson/exemple/modifier"}, {"POST", "/chanson/exemple/modifier"},
-		{"POST", "/chanson/exemple/supprimer"}, {"POST", "/deconnexion"},
+		{"GET", "/moi/exemple/modifier"}, {"POST", "/moi/exemple/modifier"},
+		{"POST", "/moi/exemple/supprimer"}, {"POST", "/deconnexion"},
 	} {
 		rec := httptest.NewRecorder()
 		s.ServeHTTP(rec, httptest.NewRequest(c.method, c.path, nil))
@@ -129,15 +140,15 @@ func TestEditionDesactiveeSansMotDePasse(t *testing.T) {
 			t.Errorf("%s %s : %d, attendu 404", c.method, c.path, rec.Code)
 		}
 	}
-	if code, body := get(t, s, "/chanson/exemple"); code != 200 || strings.Contains(body, "Connexion") {
+	if code, body := get(t, s, "/moi/exemple"); code != 200 || strings.Contains(body, "Connexion") {
 		t.Error("le site public doit fonctionner, sans lien de connexion")
 	}
 }
 
 func TestConnexion(t *testing.T) {
 	e := newEditEnv(t, exemple)
-	rec := e.do("POST", "/connexion", "", url.Values{"motdepasse": {testPassword}, "suivant": {"/chanson/exemple/modifier"}})
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/chanson/exemple/modifier" {
+	rec := e.do("POST", "/connexion", "", url.Values{"motdepasse": {testPassword}, "suivant": {"/moi/exemple/modifier"}})
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/moi/exemple/modifier" {
 		t.Fatalf("connexion : %d vers %q", rec.Code, rec.Header().Get("Location"))
 	}
 	c := rec.Result().Cookies()[0]
@@ -180,13 +191,13 @@ func TestBlocageApresCinqEchecs(t *testing.T) {
 
 func TestPageEditionSansSession(t *testing.T) {
 	e := newEditEnv(t, exemple)
-	rec := e.do("GET", "/chanson/exemple/modifier", "", nil)
-	want := "/connexion?suivant=" + url.QueryEscape("/chanson/exemple/modifier")
+	rec := e.do("GET", "/moi/exemple/modifier", "", nil)
+	want := "/connexion?suivant=" + url.QueryEscape("/moi/exemple/modifier")
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != want {
 		t.Fatalf("%d vers %q, attendu %q", rec.Code, rec.Header().Get("Location"), want)
 	}
 	form := e.do("GET", want, "", nil).Body.String()
-	mustContain(t, form, `name="suivant" value="/chanson/exemple/modifier"`)
+	mustContain(t, form, `name="suivant" value="/moi/exemple/modifier"`)
 }
 
 func TestActionsSansSessionOuSansJeton(t *testing.T) {
@@ -203,7 +214,7 @@ func TestActionsSansSessionOuSansJeton(t *testing.T) {
 		{"jeton faux", cookie, url.Values{"texte": {"{title: Pirate}"}, "forcer": {"1"}, "csrf": {"faux"}}},
 	}
 	for _, c := range cases {
-		for _, path := range []string{"/chanson/exemple/modifier", "/chanson/exemple/supprimer", "/nouvelle"} {
+		for _, path := range []string{"/moi/exemple/modifier", "/moi/exemple/supprimer", "/nouvelle"} {
 			if rec := e.do("POST", path, c.cookie, c.form); rec.Code != http.StatusForbidden {
 				t.Errorf("%s, %s : %d, attendu 403", c.name, path, rec.Code)
 			}
@@ -212,7 +223,7 @@ func TestActionsSansSessionOuSansJeton(t *testing.T) {
 	if e.file("exemple.cho") != before {
 		t.Error("le fichier ne doit pas avoir changé")
 	}
-	if files, _ := filepath.Glob(filepath.Join(e.dir, "*.cho")); len(files) != 1 {
+	if files, _ := filepath.Glob(filepath.Join(e.dir, "*", "*.cho")); len(files) != 1 {
 		t.Errorf("aucune chanson ne doit avoir été créée : %v", files)
 	}
 }
@@ -223,28 +234,28 @@ func TestDeconnexion(t *testing.T) {
 	if rec := e.do("POST", "/deconnexion", cookie, url.Values{"csrf": {csrf}}); rec.Code != http.StatusSeeOther {
 		t.Fatalf("déconnexion : %d", rec.Code)
 	}
-	rec := e.do("POST", "/chanson/exemple/supprimer", cookie, url.Values{"csrf": {csrf}})
+	rec := e.do("POST", "/moi/exemple/supprimer", cookie, url.Values{"csrf": {csrf}})
 	if rec.Code != http.StatusForbidden {
 		t.Errorf("ancien cookie après déconnexion : %d, attendu 403", rec.Code)
 	}
-	if rec := e.do("GET", "/chanson/exemple/modifier", cookie, nil); rec.Code != http.StatusSeeOther {
+	if rec := e.do("GET", "/moi/exemple/modifier", cookie, nil); rec.Code != http.StatusSeeOther {
 		t.Errorf("la page d'édition doit redemander la connexion : %d", rec.Code)
 	}
 }
 
 func TestInterfaceSelonConnexion(t *testing.T) {
 	e := newEditEnv(t, exemple)
-	visitor := e.do("GET", "/chanson/exemple", "", nil).Body.String()
+	visitor := e.do("GET", "/moi/exemple", "", nil).Body.String()
 	for _, link := range []string{"/modifier", "/supprimer", "/nouvelle", "Déconnexion"} {
 		if strings.Contains(visitor, link) {
 			t.Errorf("un visiteur ne doit pas voir %q", link)
 		}
 	}
-	mustContain(t, visitor, `href="/connexion?suivant=%2Fchanson%2Fexemple"`)
+	mustContain(t, visitor, `href="/connexion?suivant=%2Fmoi%2Fexemple"`)
 
 	cookie, _ := e.login()
-	rec := e.do("GET", "/chanson/exemple", cookie, nil)
-	mustContain(t, rec.Body.String(), `href="/chanson/exemple/modifier"`, `href="/chanson/exemple/supprimer"`,
+	rec := e.do("GET", "/moi/exemple", cookie, nil)
+	mustContain(t, rec.Body.String(), `href="/moi/exemple/modifier"`, `href="/moi/exemple/supprimer"`,
 		`href="/nouvelle"`, "Déconnexion")
 	if strings.Contains(rec.Body.String(), `href="/connexion`) {
 		t.Error("l'administrateur connecté ne doit plus voir le lien Connexion")
@@ -259,13 +270,13 @@ func TestInterfaceSelonConnexion(t *testing.T) {
 func TestOuvertureEditeur(t *testing.T) {
 	e := newEditEnv(t, exemple)
 	cookie, _ := e.login()
-	rec := e.do("GET", "/chanson/exemple/modifier", cookie, nil)
+	rec := e.do("GET", "/moi/exemple/modifier", cookie, nil)
 	if rec.Code != 200 {
 		t.Fatalf("code %d", rec.Code)
 	}
 	mustContain(t, rec.Body.String(), "# note personnelle\n{title: Exemple}\n{artist: Moi}\n\n[G]La la [C]la\n</textarea>",
-		`href="/chanson/exemple">Annuler`)
-	if rec := e.do("GET", "/chanson/absente/modifier", cookie, nil); rec.Code != 404 {
+		`href="/moi/exemple">Annuler`)
+	if rec := e.do("GET", "/moi/absente/modifier", cookie, nil); rec.Code != 404 {
 		t.Errorf("chanson absente : %d", rec.Code)
 	}
 }
@@ -274,22 +285,37 @@ func TestEnregistrementEtNavigation(t *testing.T) {
 	e := newEditEnv(t, exemple)
 	cookie, csrf := e.login()
 	text := "# note personnelle\r\n{title: L'exemple}\r\n{artist: Lui}\r\n\r\n[G]La la [C]la\r\n"
-	rec := e.do("POST", "/chanson/exemple/modifier", cookie,
-		url.Values{"csrf": {csrf}, "version": {e.version(cookie, "exemple")}, "texte": {text}})
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/chanson/exemple" {
+	rec := e.do("POST", "/moi/exemple/modifier", cookie,
+		url.Values{"csrf": {csrf}, "version": {e.version(cookie, "moi/exemple")}, "texte": {text}})
+	// Nouvel artiste : le fichier change de dossier (même nom malgré le
+	// nouveau titre) et l'administrateur suit la chanson.
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/lui/exemple" {
 		t.Fatalf("enregistrement : %d vers %q\n%s", rec.Code, rec.Header().Get("Location"), rec.Body)
 	}
-	if got := e.file("exemple.cho"); got != strings.ReplaceAll(text, "\r\n", "\n") {
+	if got := e.file("lui/exemple.cho"); got != strings.ReplaceAll(text, "\r\n", "\n") {
 		t.Errorf("fichier écrit : %q", got)
 	}
-	// Identifiant stable, nouveau titre, artiste déplacé.
-	_, body := get(t, e.s, "/chanson/exemple")
+	if _, err := os.Stat(filepath.Join(e.dir, "moi")); !os.IsNotExist(err) {
+		t.Error("l'ancien dossier, vidé, doit avoir disparu")
+	}
+	_, body := get(t, e.s, "/lui/exemple")
 	mustContain(t, body, "L&#39;exemple")
+	if code, _ := get(t, e.s, "/moi/exemple"); code != 404 {
+		t.Error("l'ancienne adresse doit répondre 404")
+	}
 	if code, _ := get(t, e.s, "/artiste/moi"); code != 404 {
 		t.Error("la chanson ne doit plus apparaître sous « Moi »")
 	}
 	_, lui := get(t, e.s, "/artiste/lui")
-	mustContain(t, lui, `href="/chanson/exemple"`)
+	mustContain(t, lui, `href="/lui/exemple"`)
+
+	// Nouveau titre seul : ni l'adresse ni le fichier ne changent.
+	text = "{title: Encore un autre titre}\n{artist: Lui}\n"
+	rec = e.do("POST", "/lui/exemple/modifier", cookie,
+		url.Values{"csrf": {csrf}, "version": {e.version(cookie, "lui/exemple")}, "texte": {text}})
+	if rec.Header().Get("Location") != "/lui/exemple" || e.file("lui/exemple.cho") != text {
+		t.Errorf("titre modifié : vers %q", rec.Header().Get("Location"))
+	}
 }
 
 func TestValidationAvantEnregistrement(t *testing.T) {
@@ -302,8 +328,8 @@ func TestValidationAvantEnregistrement(t *testing.T) {
 		e := newEditEnv(t, exemple)
 		cookie, csrf := e.login()
 		before := e.file("exemple.cho")
-		rec := e.do("POST", "/chanson/exemple/modifier", cookie,
-			url.Values{"csrf": {csrf}, "version": {e.version(cookie, "exemple")}, "texte": {c.text}})
+		rec := e.do("POST", "/moi/exemple/modifier", cookie,
+			url.Values{"csrf": {csrf}, "version": {e.version(cookie, "moi/exemple")}, "texte": {c.text}})
 		if rec.Code != http.StatusUnprocessableEntity {
 			t.Errorf("%s : code %d", name, rec.Code)
 		}
@@ -339,25 +365,25 @@ func escaped(s string) string {
 func TestConflitPuisForcage(t *testing.T) {
 	e := newEditEnv(t, exemple)
 	cookie, csrf := e.login()
-	phone := e.version(cookie, "exemple") // éditeur ouvert sur le téléphone
-	computer := e.version(cookie, "exemple")
-	e.do("POST", "/chanson/exemple/modifier", cookie,
-		url.Values{"csrf": {csrf}, "version": {computer}, "texte": {"{title: Ordinateur}\n"}})
+	phone := e.version(cookie, "moi/exemple") // éditeur ouvert sur le téléphone
+	computer := e.version(cookie, "moi/exemple")
+	e.do("POST", "/moi/exemple/modifier", cookie,
+		url.Values{"csrf": {csrf}, "version": {computer}, "texte": {"{title: Ordinateur}\n{artist: Moi}\n"}})
 
-	rec := e.do("POST", "/chanson/exemple/modifier", cookie,
-		url.Values{"csrf": {csrf}, "version": {phone}, "texte": {"{title: Téléphone}\n"}})
+	rec := e.do("POST", "/moi/exemple/modifier", cookie,
+		url.Values{"csrf": {csrf}, "version": {phone}, "texte": {"{title: Téléphone}\n{artist: Moi}\n"}})
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("conflit : code %d", rec.Code)
 	}
-	mustContain(t, rec.Body.String(), "a changé depuis", "{title: Téléphone}\n</textarea>",
-		`name="forcer" value="1"`, `href="/chanson/exemple/modifier">Recharger`)
-	if e.file("exemple.cho") != "{title: Ordinateur}\n" {
+	mustContain(t, rec.Body.String(), "a changé depuis", "{title: Téléphone}\n{artist: Moi}\n</textarea>",
+		`name="forcer" value="1"`, `href="/moi/exemple/modifier">Recharger`)
+	if e.file("exemple.cho") != "{title: Ordinateur}\n{artist: Moi}\n" {
 		t.Fatal("le conflit ne doit rien écrire")
 	}
 
-	rec = e.do("POST", "/chanson/exemple/modifier", cookie,
-		url.Values{"csrf": {csrf}, "version": {phone}, "texte": {"{title: Téléphone}\n"}, "forcer": {"1"}})
-	if rec.Code != http.StatusSeeOther || e.file("exemple.cho") != "{title: Téléphone}\n" {
+	rec = e.do("POST", "/moi/exemple/modifier", cookie,
+		url.Values{"csrf": {csrf}, "version": {phone}, "texte": {"{title: Téléphone}\n{artist: Moi}\n"}, "forcer": {"1"}})
+	if rec.Code != http.StatusSeeOther || e.file("exemple.cho") != "{title: Téléphone}\n{artist: Moi}\n" {
 		t.Errorf("enregistrement forcé : %d, fichier %q", rec.Code, e.file("exemple.cho"))
 	}
 }
@@ -368,10 +394,10 @@ func TestEchecDecriture(t *testing.T) {
 	}
 	e := newEditEnv(t, exemple)
 	cookie, csrf := e.login()
-	v := e.version(cookie, "exemple")
+	v := e.version(cookie, "moi/exemple")
 	os.Chmod(e.dir, 0o555)
 	defer os.Chmod(e.dir, 0o755)
-	rec := e.do("POST", "/chanson/exemple/modifier", cookie,
+	rec := e.do("POST", "/moi/exemple/modifier", cookie,
 		url.Values{"csrf": {csrf}, "version": {v}, "texte": {"{title: Nouveau}\n"}})
 	if rec.Code != http.StatusInternalServerError {
 		t.Errorf("code %d", rec.Code)
@@ -387,15 +413,15 @@ func TestTailleLimitee(t *testing.T) {
 	cookie, csrf := e.login()
 	before := e.file("exemple.cho")
 	huge := "{title: Énorme}\n" + strings.Repeat("la la la la la la la\n", 50000) // ~1 Mio
-	rec := e.do("POST", "/chanson/exemple/modifier", cookie,
-		url.Values{"csrf": {csrf}, "version": {e.version(cookie, "exemple")}, "texte": {huge}})
+	rec := e.do("POST", "/moi/exemple/modifier", cookie,
+		url.Values{"csrf": {csrf}, "version": {e.version(cookie, "moi/exemple")}, "texte": {huge}})
 	if rec.Code != http.StatusRequestEntityTooLarge || e.file("exemple.cho") != before {
 		t.Errorf("1 Mio : code %d, fichier modifié : %v", rec.Code, e.file("exemple.cho") != before)
 	}
 	// Juste au-dessus de 256 Kio, sous la limite du formulaire.
 	over := "{title: Gros}\n" + strings.Repeat("a", MaxSongBytes)
-	rec = e.do("POST", "/chanson/exemple/modifier", cookie,
-		url.Values{"csrf": {csrf}, "version": {e.version(cookie, "exemple")}, "texte": {over}})
+	rec = e.do("POST", "/moi/exemple/modifier", cookie,
+		url.Values{"csrf": {csrf}, "version": {e.version(cookie, "moi/exemple")}, "texte": {over}})
 	if rec.Code != http.StatusRequestEntityTooLarge || e.file("exemple.cho") != before {
 		t.Errorf("256 Kio + 14 octets : code %d", rec.Code)
 	}
@@ -409,21 +435,21 @@ func TestCreation(t *testing.T) {
 
 	text := "{title: Été indien}\n{artist: Moi}\n[Am]Tu sais\n"
 	rec := e.do("POST", "/nouvelle", cookie, url.Values{"csrf": {csrf}, "texte": {text}})
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/chanson/ete-indien" {
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/moi/ete-indien" {
 		t.Fatalf("création : %d vers %q\n%s", rec.Code, rec.Header().Get("Location"), rec.Body)
 	}
 	if e.file("ete-indien.cho") != text {
 		t.Error("contenu du fichier créé")
 	}
 	rec = e.do("POST", "/nouvelle", cookie, url.Values{"csrf": {csrf}, "texte": {text + "# bis\n"}})
-	if rec.Header().Get("Location") != "/chanson/ete-indien-2" || e.file("ete-indien.cho") != text {
+	if rec.Header().Get("Location") != "/moi/ete-indien-2" || e.file("ete-indien.cho") != text {
 		t.Errorf("titre déjà pris : %q", rec.Header().Get("Location"))
 	}
-	if code, _ := get(t, e.s, "/chanson/ete-indien-2"); code != 200 {
+	if code, _ := get(t, e.s, "/moi/ete-indien-2"); code != 200 {
 		t.Error("la nouvelle chanson doit être visible immédiatement")
 	}
 	_, moi := get(t, e.s, "/artiste/moi")
-	mustContain(t, moi, `href="/chanson/ete-indien"`, `href="/chanson/ete-indien-2"`)
+	mustContain(t, moi, `href="/moi/ete-indien"`, `href="/moi/ete-indien-2"`)
 
 	rec = e.do("POST", "/nouvelle", cookie, url.Values{"csrf": {csrf}, "texte": {"[Solm]Sans titre"}})
 	if rec.Code != http.StatusUnprocessableEntity {
@@ -434,27 +460,27 @@ func TestCreation(t *testing.T) {
 func TestSuppression(t *testing.T) {
 	e := newEditEnv(t, exemple)
 	cookie, csrf := e.login()
-	confirm := e.do("GET", "/chanson/exemple/supprimer", cookie, nil)
-	mustContain(t, confirm.Body.String(), "Supprimer « Exemple »", ".corbeille", `action="/chanson/exemple/supprimer"`)
+	confirm := e.do("GET", "/moi/exemple/supprimer", cookie, nil)
+	mustContain(t, confirm.Body.String(), "Supprimer « Exemple »", ".corbeille", `action="/moi/exemple/supprimer"`)
 
-	rec := e.do("POST", "/chanson/exemple/supprimer", cookie, url.Values{"csrf": {csrf}})
+	rec := e.do("POST", "/moi/exemple/supprimer", cookie, url.Values{"csrf": {csrf}})
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("suppression : %d", rec.Code)
 	}
-	if code, _ := get(t, e.s, "/chanson/exemple"); code != 404 {
+	if code, _ := get(t, e.s, "/moi/exemple"); code != 404 {
 		t.Error("la chanson doit répondre 404")
 	}
-	if _, home := get(t, e.s, "/"); strings.Contains(home, "/chanson/exemple") {
+	if _, home := get(t, e.s, "/"); strings.Contains(home, "/moi/exemple") {
 		t.Error("la chanson ne doit plus apparaître dans la navigation")
 	}
-	trashed, _ := filepath.Glob(filepath.Join(e.dir, ".corbeille", "exemple-2*.cho"))
+	trashed, _ := filepath.Glob(filepath.Join(e.dir, ".corbeille", "moi", "exemple-2*.cho"))
 	if len(trashed) != 1 {
 		t.Errorf("fichier attendu dans la corbeille : %v", trashed)
 	}
 	// Restauration manuelle puis redémarrage.
 	os.Rename(trashed[0], filepath.Join(e.dir, "exemple.cho"))
 	restarted := newEditEnv(t, map[string]string{"exemple.cho": e.file("exemple.cho")})
-	if code, _ := get(t, restarted.s, "/chanson/exemple"); code != 200 {
+	if code, _ := get(t, restarted.s, "/moi/exemple"); code != 200 {
 		t.Error("la chanson restaurée doit réapparaître après redémarrage")
 	}
 }

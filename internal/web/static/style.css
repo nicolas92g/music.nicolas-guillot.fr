@@ -172,7 +172,7 @@ ul.groups .n { margin-left: .35rem; }
 .key { font-weight: 600; color: var(--accent); }
 
 /* Grille à deux colonnes : libellés alignés à gauche, commandes alignées
-   entre elles sur les deux rangées (Transposer, Notation). */
+   entre elles sur toutes les rangées (Accords, Transposer, Notation). */
 .transpose { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .5rem .75rem; }
 .transpose[hidden] { display: none; }
 .transpose .label { color: var(--muted); font-size: .9rem; }
@@ -187,6 +187,14 @@ ul.groups .n { margin-left: .35rem; }
 .transpose .reset { font-size: .85rem; }
 .transpose button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .transpose .offset { min-width: 2.5rem; text-align: center; font-weight: 600; color: var(--accent); }
+
+/* Accords masqués (bouton « Accords », choix mémorisé) : paroles seules, sans
+   grilles ni réglages de transposition et de notation. Vaut aussi à
+   l'impression. */
+html.sans-accords .ch,
+html.sans-accords .line.chords-only,
+html.sans-accords .block.grid,
+html.sans-accords .transpose .with-chords { display: none; }
 
 /* --- Sections --------------------------------------------------------------- */
 

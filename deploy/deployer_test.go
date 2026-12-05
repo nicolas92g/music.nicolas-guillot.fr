@@ -137,6 +137,14 @@ func snapshot(t *testing.T, dir string) map[string]string {
 	return m
 }
 
+// countSongs compte les .cho d'un dossier de partitions, à la racine et dans
+// les dossiers d'artiste (corbeille exclue).
+func countSongs(dir string) int {
+	a, _ := filepath.Glob(filepath.Join(dir, "*.cho"))
+	b, _ := filepath.Glob(filepath.Join(dir, "*", "*.cho"))
+	return len(a) + len(b)
+}
+
 func TestInstallationPuisRedeploiement(t *testing.T) {
 	p := newPi(t)
 	out, err := p.deploy("v1", "--installer", "pi@test")
@@ -171,9 +179,10 @@ func TestInstallationPuisRedeploiement(t *testing.T) {
 
 	// Données présentes sur le Pi, puis redéploiement : elles ne bougent pas.
 	songs := filepath.Join(p.prefix, "songs")
-	os.MkdirAll(filepath.Join(songs, ".corbeille"), 0o755)
-	os.WriteFile(filepath.Join(songs, "sur-le-pi.cho"), []byte("{title: Sur le Pi}\n"), 0o644)
-	os.WriteFile(filepath.Join(songs, ".corbeille", "x-20261204-120000.cho"), []byte("{title: X}\n"), 0o644)
+	os.MkdirAll(filepath.Join(songs, ".corbeille", "moi"), 0o755)
+	os.MkdirAll(filepath.Join(songs, "moi"), 0o755)
+	os.WriteFile(filepath.Join(songs, "moi", "sur-le-pi.cho"), []byte("{title: Sur le Pi}\n{artist: Moi}\n"), 0o644)
+	os.WriteFile(filepath.Join(songs, ".corbeille", "moi", "x-20261204-120000.cho"), []byte("{title: X}\n"), 0o644)
 	os.WriteFile(filepath.Join(p.prefix, ".env"), []byte("PARTITIONS_PASSWORD_HASH='secret-du-pi'\n"), 0o600)
 	os.WriteFile(filepath.Join(p.prefix, "sauvegardes", "partitions-2026-12-03.zip"), []byte("zip"), 0o644)
 	before := snapshot(t, p.prefix)
@@ -224,17 +233,19 @@ func TestCopieDesPartitions(t *testing.T) {
 	if _, err := os.Stat("../songs"); err != nil {
 		t.Skip("pas de dossier songs/ local")
 	}
-	n, _ := filepath.Glob("../songs/*.cho")
+	n := countSongs("../songs")
 	out, err := p.deploy("v1", "--installer", "--avec-partitions", "pi@test")
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	got, _ := filepath.Glob(filepath.Join(p.prefix, "songs", "*.cho"))
-	if len(got) != len(n) {
-		t.Errorf("%d partitions copiées, attendu %d", len(got), len(n))
+	// Le serveur les a rangées par artiste au démarrage : on compte les deux
+	// niveaux.
+	if got := countSongs(filepath.Join(p.prefix, "songs")); got != n {
+		t.Errorf("%d partitions copiées, attendu %d", got, n)
 	}
 	// Seconde demande : le Pi a des partitions, refus sans rien toucher.
-	os.WriteFile(filepath.Join(p.prefix, "songs", "propre-au-pi.cho"), []byte("{title: Pi}\n"), 0o644)
+	os.MkdirAll(filepath.Join(p.prefix, "songs", "_inconnu"), 0o755)
+	os.WriteFile(filepath.Join(p.prefix, "songs", "_inconnu", "propre-au-pi.cho"), []byte("{title: Pi}\n"), 0o644)
 	before := snapshot(t, filepath.Join(p.prefix, "songs"))
 	out, err = p.deploy("v2", "--avec-partitions", "pi@test")
 	if err == nil || !strings.Contains(out, "Refus") {
