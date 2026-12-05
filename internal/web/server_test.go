@@ -290,3 +290,18 @@ func TestChansonValideSansMarquageInvalide(t *testing.T) {
 		t.Error("une chanson valide ne doit contenir aucun marquage d'accord invalide")
 	}
 }
+
+func TestMenuBurger(t *testing.T) {
+	s := newTestServer(t, sample)
+	_, body := get(t, s, "/")
+	mustContain(t, body, `aria-controls="menu" aria-expanded="false" aria-label="Menu"`, `<div class="menu" id="menu">`,
+		`<script src="/static/menu.js?v=`)
+	// Les liens de navigation sont dans le menu.
+	menu := body[strings.Index(body, `id="menu"`):strings.Index(body, "</header>")]
+	if !strings.Contains(menu, `href="/artistes"`) || !strings.Contains(menu, `href="/styles"`) {
+		t.Errorf("liens hors du menu :\n%s", menu)
+	}
+	if code, js := get(t, s, "/static/menu.js"); code != http.StatusOK || !strings.Contains(js, "aria-expanded") {
+		t.Errorf("menu.js : %d", code)
+	}
+}

@@ -15,14 +15,20 @@
   {{- end}}
   <div class="transpose" hidden>
     <span class="label">Transposer</span>
-    <button type="button" data-step="-1" aria-label="Descendre d'un demi-ton">−1</button>
-    <output class="offset" aria-live="polite"></output>
-    <button type="button" data-step="1" aria-label="Monter d'un demi-ton">+1</button>
-    <button type="button" class="reset" data-step="0">Réinitialiser</button>
-    <span class="label notation-label">Notation</span>
-    <span class="notation" role="group" aria-label="Notation des accords">
-      <button type="button" data-notation="fr" aria-pressed="true">FR</button>
-      <button type="button" data-notation="us" aria-pressed="false">US</button>
+    <span class="controls">
+      <span class="pair" role="group" aria-label="Transposition">
+        <button type="button" data-step="-1" aria-label="Descendre d'un demi-ton">−1</button>
+        <button type="button" data-step="1" aria-label="Monter d'un demi-ton">+1</button>
+      </span>
+      <output class="offset" aria-live="polite"></output>
+      <button type="button" class="reset" data-step="0">Réinitialiser</button>
+    </span>
+    <span class="label">Notation</span>
+    <span class="controls">
+      <span class="pair notation" role="group" aria-label="Notation des accords">
+        <button type="button" data-notation="fr" aria-pressed="true">FR</button>
+        <button type="button" data-notation="us" aria-pressed="false">US</button>
+      </span>
     </span>
   </div>
 </header>

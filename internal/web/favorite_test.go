@@ -103,8 +103,8 @@ func TestEtoilesPourLesVisiteurs(t *testing.T) {
 		"b.cho": "{title: B}\n",
 	})
 	_, home := get(t, s, "/")
-	if strings.Count(home, `class="star"`) != 1 || strings.Contains(home, "<button") || strings.Contains(home, "star off") {
-		t.Errorf("visiteur : une seule étoile jaune, aucun bouton attendu")
+	if strings.Count(home, `class="star"`) != 1 || strings.Contains(home, "<button type=\"submit\" class=\"star") || strings.Contains(home, "star off") {
+		t.Errorf("visiteur : une seule étoile jaune, aucun bouton de favori attendu")
 	}
 	_, a := get(t, s, "/chanson/a")
 	mustContain(t, a, `<span class="star" role="img" aria-label="Favori"`)

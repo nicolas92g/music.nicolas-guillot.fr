@@ -57,6 +57,36 @@ header.site {
 }
 header.site .brand { font-weight: 700; font-size: 1.15rem; color: var(--fg); }
 header.site nav { display: flex; gap: 1rem; }
+/* Sur grand écran, le conteneur du menu est transparent : disposition inchangée. */
+header.site .menu { display: contents; }
+header.site .burger { display: none; }
+
+/* Petit écran : liens regroupés dans un menu « burger » ; seulement avec
+   JavaScript (classe posée par menu.js), sinon tout reste affiché. */
+@media (max-width: 40rem) {
+  html.js header.site { position: relative; align-items: center; padding-top: .35rem; padding-bottom: .35rem; }
+  html.js header.site .burger {
+    display: inline-flex; align-items: center; justify-content: center;
+    margin-left: auto; width: 2.75rem; height: 2.75rem; padding: 0;
+    border: 0; background: none; color: var(--fg); font-size: 1.5rem; line-height: 1; cursor: pointer;
+  }
+  html.js header.site .burger::before { content: "☰"; }
+  html.js header.site .burger[aria-expanded="true"]::before { content: "✕"; font-size: 1.25rem; }
+  /* Le menu se superpose à la page, juste sous l'en-tête, sans la déplacer. */
+  html.js header.site .menu {
+    display: none; position: absolute; top: calc(100% + 1px); left: 0; right: 0; z-index: 10;
+    flex-direction: column; padding: 0 1rem .25rem;
+    background: var(--bg); border-bottom: 1px solid var(--line);
+    box-shadow: 0 .5rem 1rem rgba(0, 0, 0, .15);
+  }
+  html.js header.site .menu.open { display: flex; }
+  html.js header.site .menu nav,
+  html.js header.site .menu .admin { flex-direction: column; align-items: stretch; gap: 0; margin: 0; }
+  html.js header.site .menu a,
+  html.js header.site .menu button.link { display: block; width: 100%; text-align: left; padding: .65rem .25rem; border-top: 1px solid var(--line); }
+  html.js header.site .menu form { display: block; }
+  html.js header.site .menu nav a:first-child { border-top: 0; }  /* la bordure de l'en-tête suffit */
+}
 
 main { max-width: 52rem; margin: 0 auto; padding: 1rem 1rem 4rem; }
 
@@ -103,6 +133,9 @@ ul.songs li, ul.groups li { border-bottom: 1px solid var(--line); }
 ul.songs a, ul.groups a { display: block; padding: .6rem .25rem; color: var(--fg); }
 ul.songs li { display: flex; align-items: center; }
 ul.songs li > a { flex: 1; min-width: 0; }
+/* Titre et artiste côte à côte s'ils tiennent sur la ligne, sinon l'artiste
+   passe dessous (l'écart horizontal vient de column-gap, pas d'une marge). */
+ul.songs li > a { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .5rem; }
 
 /* --- Favoris ---------------------------------------------------------------- */
 
@@ -121,7 +154,8 @@ button.star.error { -webkit-text-stroke-color: #c0392b; color: transparent; }
 .title-row { display: flex; align-items: baseline; gap: .25rem; margin: .5rem 0 .25rem; }
 .title-row h1 { margin: 0; }
 .title-row .star { font-size: 1.5rem; }
-ul.songs .a, ul.groups .n { color: var(--muted); font-size: .9rem; margin-left: .35rem; }
+ul.songs .a, ul.groups .n { color: var(--muted); font-size: .9rem; }
+ul.groups .n { margin-left: .35rem; }
 
 /* --- Page chanson : en-tête ------------------------------------------------- */
 
@@ -137,9 +171,13 @@ ul.songs .a, ul.groups .n { color: var(--muted); font-size: .9rem; margin-left: 
 .badge.capo { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .key { font-weight: 600; color: var(--accent); }
 
-.transpose { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+/* Grille à deux colonnes : libellés alignés à gauche, commandes alignées
+   entre elles sur les deux rangées (Transposer, Notation). */
+.transpose { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .5rem .75rem; }
 .transpose[hidden] { display: none; }
-.transpose .label { color: var(--muted); font-size: .9rem; margin-right: .25rem; }
+.transpose .label { color: var(--muted); font-size: .9rem; }
+.transpose .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.transpose .pair { display: inline-flex; gap: .2rem; }
 .transpose button {
   font: inherit; min-width: 2.75rem; min-height: 2.25rem; padding: 0 .6rem;
   border: 1px solid var(--line); border-radius: .4rem; background: var(--bg); color: var(--fg);
@@ -147,8 +185,6 @@ ul.songs .a, ul.groups .n { color: var(--muted); font-size: .9rem; margin-left: 
 }
 .transpose button:hover { border-color: var(--accent); }
 .transpose .reset { font-size: .85rem; }
-.transpose .notation-label { margin-left: .75rem; }
-.transpose .notation { display: inline-flex; gap: .2rem; }
 .transpose button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .transpose .offset { min-width: 2.5rem; text-align: center; font-weight: 600; color: var(--accent); }
 

@@ -5,10 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} · Partitions</title>
 <link rel="stylesheet" href="{{asset "style.css"}}">
+<script src="{{asset "menu.js"}}"></script>
 </head>
 <body>
 <header class="site">
   <a class="brand" href="/">Partitions</a>
+  <button type="button" class="burger" aria-controls="menu" aria-expanded="false" aria-label="Menu"></button>
+  <div class="menu" id="menu">
   <nav>
     <a href="/artistes">Artistes</a>
     <a href="/styles">Styles</a>
@@ -21,6 +24,7 @@
   {{- else if .EditEnabled}}
   <div class="admin"><a class="login" href="{{.LoginURL}}">Connexion</a></div>
   {{- end}}
+  </div>
 </header>
 <main>
 {{template "content" .}}
