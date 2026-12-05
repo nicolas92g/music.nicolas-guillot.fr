@@ -377,8 +377,8 @@ html.sans-accords .transpose .with-chords { display: none; }
 .ve-bar .ve-chip { font-weight: 700; color: var(--accent); min-width: 2.75rem; }
 body.ve-bar-open main { padding-bottom: 14rem; }
 
-/* Boutons Enregistrer / Annuler de l'éditeur : mis en avant, et répétés en
-   haut de la page dans une barre qui reste visible au défilement. */
+/* Boutons Enregistrer / Annuler de l'éditeur : mis en avant, dans une
+   barre en haut de la page qui reste visible au défilement. */
 form.editor button.save {
   background: var(--accent); border-color: var(--accent); color: var(--bg);
   font-weight: 600; padding: .45rem 1.4rem;
