@@ -46,15 +46,18 @@ func TestCheckTitreManquant(t *testing.T) {
 	}
 }
 
+// Cas partagés avec le JavaScript (toUS, éditeur visuel).
 func TestFrenchToUS(t *testing.T) {
-	cases := map[string]string{"Solm": "Gm", "Rém": "Dm", "Mib": "Eb", "Fa4": "F4", "Do/Mi": "C/E",
-		"Solm(fa)": "Gm/F", "Ré#m7": "D#m7", "Si": "B", "Lab": "Ab"}
-	for fr, us := range cases {
+	c := loadCases(t)
+	if len(c.French) == 0 {
+		t.Fatal("jeu de cas français vide")
+	}
+	for fr, us := range c.French {
 		if got, ok := FrenchToUS(fr); !ok || got != us {
 			t.Errorf("FrenchToUS(%q) = %q,%v ; attendu %q", fr, got, ok, us)
 		}
 	}
-	for _, bad := range []string{"G", "Gm", "N.C.", "Solx?", ""} {
+	for _, bad := range c.NotFrench {
 		if got, ok := FrenchToUS(bad); ok {
 			t.Errorf("FrenchToUS(%q) = %q : aucune conversion attendue", bad, got)
 		}

@@ -87,6 +87,10 @@ Les apostrophes sont conseillées : le haché contient des `$`. L'option `-passw
 
 Le lien « Connexion » apparaît alors à droite de l'en-tête. Une fois connecté (session de 30 jours, perdue au redémarrage du serveur), les liens « Nouvelle chanson », « Modifier » et « Supprimer » apparaissent. En local, le navigateur accepte le cookie de session sur `http://127.0.0.1` ; sur Internet, le site doit être servi en HTTPS.
 
+- **Éditeur visuel** : la page de modification s'ouvre sur l'onglet « Visuel ». En mode « Accords », on touche une lettre pour y poser un accord (saisie française ou américaine) ou un accord pour le renommer, le déplacer (boutons, flèches du clavier, Maj pour une syllabe, ou glisser-déposer) ou le supprimer. En mode « Paroles », chaque ligne est un champ et les accords suivent leurs lettres. On y ajoute, supprime et réordonne aussi les sections, et on modifie les grilles et les métadonnées. L'onglet « Texte .cho » donne le texte brut ; sans JavaScript, la page reste un simple éditeur de texte. Un fichier ouvert puis enregistré sans modification n'est pas reformaté.
+- **Synchronisation** (options de l'éditeur visuel, mémorisées dans le fichier par `{meta: synchro refrains}` et `{meta: synchro couplets}`) :
+  - les refrains : le premier refrain est rappelé (`{chorus}`) après chaque couplet ;
+  - les accords des couplets : ceux du couplet 1 sont reportés sur les autres, syllabe chantée par syllabe. Un « e » écrit est chanté ; une élision s'écrit avec une apostrophe (« terr’ sainte »). Un accord déplacé à la main dans un autre couplet reste à sa place (souligné en pointillés), sauf si l'accord correspondant du couplet 1 est renommé ou supprimé. Les lignes douteuses sont signalées.
 - **Validation** : une chanson sans titre, avec un accord ou une tonalité invalide (notation américaine obligatoire dans les fichiers) n'est pas enregistrée.
 - **Conflits** : si le fichier a changé depuis l'ouverture de l'éditeur, l'enregistrement est refusé ; on peut recharger ou forcer.
 - **Identifiant** : il est dérivé du titre à la création (`Été indien` → `ete-indien`) puis ne change plus.
@@ -97,7 +101,7 @@ Le lien « Connexion » apparaît alors à droite de l'en-tête. Une fois connec
 
 ```sh
 go test ./...     # parseur, catalogue, authentification, écriture, pages, scripts de sauvegarde et de déploiement
-node --test       # transposition (JavaScript), Node 22 ou plus récent
+node --test       # transposition et éditeur visuel (JavaScript), Node 22 ou plus récent
 ```
 
 ## Déploiement sur Raspberry Pi

@@ -9,10 +9,12 @@ import (
 
 // cases est le jeu de cas partagé avec les tests JavaScript.
 type cases struct {
-	Chords  []string `json:"chords"`
-	Silence []string `json:"silence"`
-	Invalid []string `json:"invalid"`
-	Keys    struct {
+	Chords    []string          `json:"chords"`
+	Silence   []string          `json:"silence"`
+	Invalid   []string          `json:"invalid"`
+	French    map[string]string `json:"french"`    // notation française -> américaine
+	NotFrench []string          `json:"notFrench"` // sans conversion française
+	Keys      struct {
 		Valid   []string `json:"valid"`
 		Invalid []string `json:"invalid"`
 	} `json:"keys"`

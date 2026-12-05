@@ -143,3 +143,39 @@ export function translateKey(key, notation) {
   const m = KEY.exec(key);
   return m ? frenchNote(m[1] + m[2]) + m[3] : key;
 }
+
+// Notation française vers américaine (même grammaire que FrenchToUS en Go) :
+// note, suffixe, basse facultative « /Note » ou « (note) ».
+const FRENCH_CHORD = /^(Do|Ré|Re|Mi|Fa|Sol|La|Si)([#b]?)(.*?)(?:\/(Do|Ré|Re|Mi|Fa|Sol|La|Si)([#b]?)|\((do|ré|re|mi|fa|sol|la|si)([#b]?)\))?$/u;
+const FRENCH_TO_LETTER = { do: "C", ré: "D", re: "D", mi: "E", fa: "F", sol: "G", la: "A", si: "B" };
+
+/**
+ * Convertit un accord français (« Solm », « Sib4-3 », « Dom(sol) ») en
+ * notation américaine, ou renvoie null si ce n'en est pas un.
+ */
+export function frenchToUS(s) {
+  const m = FRENCH_CHORD.exec(s);
+  if (!m) return null;
+  let out = FRENCH_TO_LETTER[m[1].toLowerCase()] + m[2] + m[3];
+  if (m[4]) out += "/" + FRENCH_TO_LETTER[m[4].toLowerCase()] + m[5];
+  else if (m[6]) out += "/" + FRENCH_TO_LETTER[m[6]] + m[7];
+  return parseChord(out) ? out : null;
+}
+
+/**
+ * Accord saisi par l'utilisateur, en notation américaine ou française, vers
+ * l'écriture canonique des fichiers (américaine). La première lettre est
+ * mise en majuscule (« sol », « am » sont acceptés). Renvoie null si la saisie
+ * n'est pas un accord.
+ */
+export function toUS(input) {
+  const s = String(input).trim();
+  if (s === "") return null;
+  const capital = s[0].toUpperCase() + s.slice(1);
+  for (const c of [s, capital]) {
+    if (parseChord(c)) return c;
+    const us = frenchToUS(c);
+    if (us) return us;
+  }
+  return null;
+}

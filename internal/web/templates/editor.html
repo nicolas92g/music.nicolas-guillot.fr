@@ -1,6 +1,7 @@
 {{define "content"}}
 <h1>{{.Title}}</h1>
-<form method="post" action="{{.Action}}" class="editor">
+<form method="post" action="{{.Action}}" class="editor" data-editor>
+  <div class="actions actions-top"><button type="submit" class="save">Enregistrer</button> <a href="{{.Cancel}}">Annuler</a></div>
   {{- if .Problems}}
   <div class="error" role="alert">
     <p>La chanson n'a pas été enregistrée :</p>
@@ -15,8 +16,13 @@
   {{- end}}
   <input type="hidden" name="csrf" value="{{.CSRF}}">
   <input type="hidden" name="version" value="{{.Version}}">
+  <div class="raw-text">
   <label for="texte">Texte ChordPro</label>
   <textarea id="texte" name="texte" spellcheck="false" autocapitalize="off" autocomplete="off">{{.Text}}</textarea>
-  <p class="actions"><button type="submit">Enregistrer</button> <a href="{{.Cancel}}">Annuler</a></p>
+  </div>
+  <p class="actions"><button type="submit" class="save">Enregistrer</button> <a href="{{.Cancel}}">Annuler</a></p>
 </form>
+{{/* Éditeur visuel : construit depuis la zone de texte, qui reste la seule
+     donnée envoyée. Sans JavaScript, la page reste un éditeur de texte. */}}
+<script type="module" src="{{asset "editor/ui.js"}}"></script>
 {{end}}

@@ -11,6 +11,8 @@ import {
   transposeKey,
   translateChord,
   translateKey,
+  frenchToUS,
+  toUS,
 } from "../static/transpose.js";
 
 // Jeu de cas partagé avec les tests Go (internal/chordpro/chord_test.go).
@@ -238,4 +240,19 @@ test("de bout en bout : chaque décalage de -11 à +11 est transposable dans les
     assert.equal(transposeChord(c, 0), c);
     assert.equal(show(c, 12, "us"), c);
   }
+});
+
+// --- Saisie (éditeur visuel) ----------------------------------------------------
+
+test("jeu de cas commun : notation française vers américaine", () => {
+  for (const [fr, us] of Object.entries(cases.french)) assert.equal(frenchToUS(fr), us, fr);
+  for (const bad of cases.notFrench) assert.equal(frenchToUS(bad), null, JSON.stringify(bad));
+});
+
+test("toUS accepte les deux notations et une minuscule initiale", () => {
+  const ok = { G: "G", "Bb4-3": "Bb4-3", Sol: "G", sol: "G", rém: "Dm", am: "Am", " C/E ": "C/E", "Do/Mi": "C/E" };
+  for (const [input, want] of Object.entries(ok)) assert.equal(toUS(input), want, input);
+  for (const bad of ["", "Gx#", "H7", "N.C.", "%", "Solx?"]) assert.equal(toUS(bad), null, bad);
+  // Toute saisie acceptée est un accord valide pour le serveur.
+  for (const c of cases.chords) assert.equal(toUS(c), c);
 });

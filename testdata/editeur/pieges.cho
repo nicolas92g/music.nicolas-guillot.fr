@@ -1,0 +1,38 @@
+# Fichier piège pour l'aller-retour de l'éditeur visuel (testdata/editeur).
+{t: Pièges}
+{title: Second titre ignoré}
+{artist: Moi}
+{meta: style folk}
+{meta: style Folk}
+{capo: 0}
+{capo: 3}
+{key: Em}
+{meta: auteur Quelqu'un}
+{start_of_tab}
+Ligne libre [G]avant toute section
+	tabulation [C]et espaces   
+
+{soc: Refrain}
+[G][C]Deux accords [D]
+{c: commentaire court}
+{chorus}
+{eoc}
+{chorus: Refrain bis}
+{sov}
+Couplet non fermé [Am]Été 🎸 [E7]
+[]vide [x
+{sob}
+
+{eob}
+{start_of_verse: Vide avec libellé}
+{end_of_verse}
+{end_of_verse}
+{sog}
+| G . . . | C . / . |
+G Am
+|: Dm . . . :| x2
+{comment_italic: dans la grille}
+# commentaire dans la grille
+{eog}
+{chorus}
+Fin libre

@@ -281,6 +281,36 @@ func TestOuvertureEditeur(t *testing.T) {
 	}
 }
 
+// TestEditeurVisuel vérifie la page d'édition de l'éditeur visuel : la zone
+// de texte reste la donnée envoyée (et suffit sans JavaScript), le script de
+// l'éditeur est versionné et ses modules sont servis.
+func TestEditeurVisuel(t *testing.T) {
+	e := newEditEnv(t, exemple)
+	cookie, _ := e.login()
+	for _, path := range []string{"/moi/exemple/modifier", "/nouvelle"} {
+		body := e.do("GET", path, cookie, nil).Body.String()
+		mustContain(t, body, `class="editor" data-editor>`, `<div class="raw-text">`, `<textarea id="texte" name="texte"`,
+			`<script type="module" src="/static/editor/ui.js?v=`)
+	}
+	for _, m := range []string{"ui", "model", "lyrics", "syllables", "sync"} {
+		rec := e.do("GET", "/static/editor/"+m+".js", "", nil)
+		if rec.Code != 200 || !strings.Contains(rec.Header().Get("Content-Type"), "javascript") {
+			t.Errorf("module %s : code %d, type %q", m, rec.Code, rec.Header().Get("Content-Type"))
+		}
+	}
+}
+
+// TestMarqueursSynchroInvisibles : les options de l'éditeur visuel,
+// enregistrées dans le fichier, n'apparaissent pas sur la page chanson.
+func TestMarqueursSynchroInvisibles(t *testing.T) {
+	e := newEditEnv(t, map[string]string{"s.cho": "{title: Synchro}\n{artist: Moi}\n{meta: synchro refrains}\n{meta: synchro couplets}\n" +
+		"{soc}\n[G]la\n{eoc}\n{sov}\n[C]li\n{eov}\n{chorus}\n"})
+	body := e.do("GET", "/moi/s", "", nil).Body.String()
+	if !strings.Contains(body, "Synchro") || strings.Contains(body, "synchro") || strings.Contains(body, "refrains") || strings.Contains(body, "couplets") {
+		t.Errorf("marqueur visible sur la page :\n%s", body)
+	}
+}
+
 func TestEnregistrementEtNavigation(t *testing.T) {
 	e := newEditEnv(t, exemple)
 	cookie, csrf := e.login()
