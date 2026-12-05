@@ -388,3 +388,61 @@ form.editor .actions-top {
   position: sticky; top: 0; z-index: 15; margin: 0;
   padding: .5rem 0; background: var(--bg); border-bottom: 1px solid var(--line);
 }
+
+/* --- Création par l'IA (téléphone d'abord) ----------------------------------- */
+
+.ia-lead { color: var(--muted); margin-top: -.25rem; }
+.ia-off pre { overflow-x: auto; padding: .5rem .75rem; background: var(--accent-soft); border-radius: 4px; }
+form.ia-form { display: flex; flex-direction: column; gap: .5rem; }
+form.ia-form > label:not(.ia-check) { font-size: .85rem; color: var(--muted); margin-top: .35rem; }
+form.ia-form input[type=url], form.ia-form textarea {
+  font: inherit; width: 100%; box-sizing: border-box; background: var(--bg); color: var(--fg);
+  padding: .55rem .6rem; border: 1px solid var(--line); border-radius: 6px; min-height: 2.75rem;
+}
+form.ia-form textarea { resize: vertical; }
+form.ia-form input:focus-visible, form.ia-form textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.ia-pieces { border: 1px solid var(--line); border-radius: 8px; padding: .5rem .75rem .75rem; margin: 0; min-width: 0; }
+.ia-pieces legend { font-weight: 600; padding: 0 .25rem; }
+.ia-add { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .5rem; }
+/* Avec JavaScript, les champs fichier deviennent de grands boutons. */
+form.ia-js .ia-btn { position: relative; display: flex; align-items: center; justify-content: center; min-height: 3rem;
+  border: 1px solid var(--accent); border-radius: 8px; color: var(--accent); font-weight: 600; cursor: pointer; text-align: center; padding: .25rem .5rem; }
+form.ia-js .ia-btn:hover, form.ia-js .ia-btn:focus-within { background: var(--accent-soft); }
+form.ia-js .ia-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+form:not(.ia-js) .ia-btn span { display: block; font-size: .85rem; color: var(--muted); margin-bottom: .2rem; }
+form:not(.ia-js) .ia-btn input { max-width: 100%; }
+.ia-list { list-style: none; padding: 0; margin: .75rem 0 0; display: grid; gap: .5rem; }
+.ia-piece { display: flex; align-items: center; gap: .6rem; padding: .35rem; border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+.ia-piece.ia-bad { border-color: #c0392b; }
+.ia-thumb { flex: 0 0 auto; width: 3.5rem; height: 3.5rem; object-fit: cover; border-radius: 4px; background: var(--accent-soft); }
+.ia-icon { display: flex; align-items: center; justify-content: center; font-size: .8rem; font-weight: 700; color: var(--accent); }
+.ia-name { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.ia-name strong, .ia-name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ia-name small { color: var(--muted); }
+.ia-bad .ia-name small { color: #c0392b; white-space: normal; }
+.ia-tools { flex: 0 0 auto; display: flex; gap: .25rem; }
+form.ia-form .ia-tools button { width: 2.5rem; height: 2.5rem; padding: 0; border-radius: 6px; font-size: .95rem; line-height: 1; }
+form.ia-form .ia-tools button:disabled { opacity: .35; cursor: default; }
+.ia-hint { font-size: .85rem; color: var(--muted); margin: .5rem 0 0; }
+.ia-check { display: flex; align-items: flex-start; gap: .5rem; margin: .5rem 0; cursor: pointer; }
+.ia-check input { width: 1.25rem; height: 1.25rem; margin: .1rem 0 0; flex: 0 0 auto; accent-color: var(--accent); }
+.ia-go { display: flex; gap: .75rem; flex-wrap: wrap; }
+form.ia-form .ia-go button { min-height: 3rem; padding: .5rem 1.25rem; font-weight: 600; border-radius: 8px; }
+form.ia-form .ia-go button.primary { flex: 1 1 12rem; background: var(--accent); border-color: var(--accent); color: #fff; }
+form.ia-form .ia-go button.primary:disabled { opacity: .7; cursor: progress; }
+.ia-steps { margin: .25rem 0; padding-left: 1.4rem; }
+.ia-steps li { margin: .2rem 0; }
+.ia-steps li.ia-current { font-weight: 600; }
+.ia-steps li.ia-current::after { content: " …"; animation: ia-blink 1.2s infinite; }
+@keyframes ia-blink { 50% { opacity: .2; } }
+.ia-privacy { font-size: .8rem; color: var(--muted); }
+.ia-privacy code { overflow-wrap: anywhere; }
+.ia-recent ul { padding-left: 1.2rem; }
+.ia-recent li { margin: .3rem 0; overflow-wrap: anywhere; }
+.ia-state, .ia-time { font-size: .85rem; color: var(--muted); }
+a.ia-open { display: inline-block; padding: .65rem 1.25rem; border-radius: 8px; background: var(--accent); color: #fff; font-weight: 600; }
+.ia-notes { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .35rem .9rem; margin-bottom: 1rem; border-radius: 0 6px 6px 0; overflow-wrap: anywhere; }
+.ia-notes ul { margin: .25rem 0 .5rem; padding-left: 1.2rem; }
+.ia-notes p { margin: .4rem 0; }
+.ia-notes-title { font-weight: 600; }
+.ia-cost { font-size: .85rem; color: var(--muted); }

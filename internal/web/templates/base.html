@@ -6,6 +6,7 @@
 <title>{{.Title}} · Partitions</title>
 <link rel="stylesheet" href="{{asset "style.css"}}">
 <script src="{{asset "menu.js"}}"></script>
+{{- block "head" .}}{{end}}
 </head>
 <body>
 <header class="site">
@@ -19,6 +20,9 @@
   {{- if .Admin}}
   <div class="admin">
     <a href="/nouvelle">Nouvelle chanson</a>
+    {{- if .IA}}
+    <a href="/ia">Créer avec l'IA</a>
+    {{- end}}
     <form method="post" action="/deconnexion"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit" class="link">Déconnexion</button></form>
   </div>
   {{- else if .EditEnabled}}

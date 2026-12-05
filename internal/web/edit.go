@@ -11,6 +11,7 @@ import (
 
 	"partitions/internal/auth"
 	"partitions/internal/chordpro"
+	"partitions/internal/ia"
 	"partitions/internal/store"
 )
 
@@ -191,6 +192,8 @@ type editorPage struct {
 	Version  string
 	Problems []string
 	Conflict bool
+	IA       *ia.Snapshot // proposition de l'IA : remarques, sources, coût
+	Unsaved  bool         // contenu pas encore enregistré (protection de sortie)
 }
 
 func (s *Server) handleEditForm(w http.ResponseWriter, r *http.Request) {
@@ -277,6 +280,21 @@ func (s *Server) handleSave(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleNewForm(w http.ResponseWriter, r *http.Request) {
+	if id := r.URL.Query().Get("ia"); id != "" {
+		snap, ok := s.iaResult(r, id)
+		if !ok {
+			if snap.ID != "" { // génération en cours ou en échec : sa page de suivi
+				http.Redirect(w, r, "/ia/"+snap.ID, http.StatusSeeOther)
+				return
+			}
+			s.notFoundMsg(w, r, "Cette génération est introuvable ou a expiré.")
+			return
+		}
+		p := s.editorFor("", snap.Result.ChordPro, "")
+		p.Title, p.IA, p.Unsaved = "Nouvelle chanson (proposition de l'IA)", &snap, true
+		s.render(w, r, http.StatusOK, "editor.html", p)
+		return
+	}
 	s.render(w, r, http.StatusOK, "editor.html", s.editorFor("", newSongTemplate, ""))
 }
 

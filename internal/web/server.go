@@ -8,6 +8,7 @@ import (
 	"embed"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"html/template"
 	"io/fs"
 	"log/slog"
@@ -18,6 +19,7 @@ import (
 	"partitions/internal/auth"
 	"partitions/internal/catalog"
 	"partitions/internal/chordpro"
+	"partitions/internal/ia"
 	"partitions/internal/store"
 )
 
@@ -32,6 +34,7 @@ var staticFS embed.FS
 type Options struct {
 	PasswordHash []byte       // haché bcrypt du mot de passe administrateur
 	Store        *store.Store // accès en écriture aux fichiers des partitions
+	IA           ia.Config    // création de partitions par IA (désactivée sans clé)
 }
 
 // Server répond aux requêtes HTTP à partir du catalogue.
@@ -45,6 +48,8 @@ type Server struct {
 	store    *store.Store
 	sessions *auth.Sessions
 	limiter  *auth.Limiter
+	jobs     *ia.Jobs // générations par IA ; nil sans clé ou sans édition
+	iaModel  string
 }
 
 // New prépare les templates et les routes du site.
@@ -64,11 +69,13 @@ func New(cat *catalog.Catalog, log *slog.Logger, opts Options) (*Server, error) 
 		// à chaque modification, le navigateur ne garde donc jamais une
 		// ancienne version en cache.
 		"asset": func(name string) string { return "/static/" + name + "?v=" + version },
+		// cost écrit un coût en dollars, à la française (« 0,0042 $ »).
+		"cost": func(d float64) string { return strings.Replace(fmt.Sprintf("%.4f $", d), ".", ",", 1) },
 	}
 	s := &Server{cat: cat, log: log, pages: map[string]*template.Template{}, mux: http.NewServeMux(), songs: http.NewServeMux(),
 		hash: opts.PasswordHash, store: opts.Store, sessions: auth.NewSessions(), limiter: auth.NewLimiter()}
 	for _, name := range []string{"songs.html", "song.html", "groups.html", "group.html", "notfound.html",
-		"login.html", "editor.html", "delete.html"} {
+		"login.html", "editor.html", "delete.html", "ia.html", "ia_job.html"} {
 		t, err := template.New(name).Funcs(funcs).ParseFS(templateFS, "templates/base.html", "templates/"+name)
 		if err != nil {
 			return nil, err
@@ -94,7 +101,11 @@ func New(cat *catalog.Catalog, log *slog.Logger, opts Options) (*Server, error) 
 	// Les routes fixes ci-dessus sont donc prioritaires, d'où les noms de
 	// dossier d'artiste réservés (catalog.ArtistDir).
 	s.songs.HandleFunc("GET /{artiste}/{titre}", s.handleSong)
+	if opts.PasswordHash != nil && opts.IA.Enabled() {
+		s.jobs, s.iaModel = ia.NewJobs(ia.NewAgent(opts.IA), log), opts.IA.Model
+	}
 	s.routeEditing()
+	s.routeIA()
 	s.songs.HandleFunc("/", s.notFound)
 	s.mux.Handle("/", s.songs)
 	return s, nil
@@ -105,7 +116,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Referrer-Policy", "same-origin")
-	h.Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; form-action 'self'")
+	// blob: : vignettes des photos préparées dans la page (création par IA).
+	h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; form-action 'self'")
 	s.mux.ServeHTTP(w, r)
 }
 
@@ -154,6 +166,7 @@ type Layout struct {
 	Admin       bool   // administrateur connecté
 	CSRF        string // jeton anti-falsification de la session
 	EditEnabled bool   // un mot de passe est configuré
+	IA          bool   // création par IA disponible (administrateur, clé configurée)
 	Path        string // page courante, pour revenir après connexion
 }
 
@@ -200,6 +213,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 	l.Path = r.URL.RequestURI()
 	if csrf, ok := s.session(r); ok {
 		l.Admin, l.CSRF = true, csrf
+		l.IA = s.iaEnabled()
 		// Une page d'administrateur contient le jeton : jamais en cache.
 		w.Header().Set("Cache-Control", "no-store")
 	}

@@ -79,6 +79,8 @@ function init(form) {
   const textarea = form.querySelector("textarea[name=texte]");
   const rawBox = form.querySelector(".raw-text");
   const initialText = textarea.value;
+  // Proposition de l'IA (data-unsaved) : rien n'existe encore sur le disque.
+  const unsaved = "unsaved" in form.dataset;
 
   let notation = loadNotation();
   let tab = "visual";
@@ -122,7 +124,7 @@ function init(form) {
   // --- Onglets, modes, état modifié ---
 
   const visualChanged = () => model !== null && serialize(model) !== baseline;
-  const isDirty = () => textarea.value !== initialText || (tab === "visual" && visualChanged());
+  const isDirty = () => unsaved || textarea.value !== initialText || (tab === "visual" && visualChanged());
   const updateDirty = () => { dirtyMark.hidden = !isDirty(); };
 
   function showTab(t) {
@@ -182,6 +184,7 @@ function init(form) {
     renderMeta();
     if (model.meta.title === "") settings.open = true;
     render();
+    updateDirty();
   }
 
   function applySync() {

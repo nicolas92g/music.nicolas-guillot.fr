@@ -1,6 +1,25 @@
 {{define "content"}}
 <h1>{{.Title}}</h1>
-<form method="post" action="{{.Action}}" class="editor" data-editor>
+{{- with .IA}}
+<section class="ia-notes" aria-label="Remarques de l'IA">
+  {{- if .Problems}}
+  <div class="error" role="alert">
+    <p>La partition proposée reste invalide ; corrigez ces points avant d'enregistrer :</p>
+    <ul>{{range .Problems}}<li>{{.}}</li>{{end}}</ul>
+  </div>
+  {{- end}}
+  {{- if .Notes}}
+  <p class="ia-notes-title">Remarques de l'IA</p>
+  <ul>{{range .Notes}}<li>{{.}}</li>{{end}}</ul>
+  {{- end}}
+  {{- if .Links}}
+  <p>Sources consultées :</p>
+  <ul class="ia-links">{{range .Links}}<li><a href="{{.URL}}" target="_blank" rel="noopener noreferrer">{{or .Title .URL}}</a></li>{{end}}</ul>
+  {{- end}}
+  <p class="ia-cost">Coût de la génération : {{cost .Cost}}. Relisez la partition : rien n'est enregistré avant « Enregistrer ».</p>
+</section>
+{{- end}}
+<form method="post" action="{{.Action}}" class="editor" data-editor{{if .Unsaved}} data-unsaved{{end}}>
   <div class="actions actions-top"><button type="submit" class="save">Enregistrer</button> <a href="{{.Cancel}}">Annuler</a></div>
   {{- if .Problems}}
   <div class="error" role="alert">

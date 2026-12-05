@@ -17,6 +17,8 @@ import (
 
 	"partitions/internal/auth"
 	"partitions/internal/catalog"
+	"partitions/internal/envfile"
+	"partitions/internal/ia"
 	"partitions/internal/store"
 	"partitions/internal/web"
 )
@@ -59,6 +61,23 @@ func loadPassword(path string, log *slog.Logger) []byte {
 	return hash
 }
 
+// loadIA lit la configuration de la création par IA (clé et modèle
+// OpenRouter) dans l'environnement ou le fichier .env. Sans clé, la fonction
+// est désactivée. La clé n'est jamais journalisée.
+func loadIA(path string, log *slog.Logger) ia.Config {
+	values, err := envfile.Read(path)
+	if err != nil {
+		log.Warn("lecture de la configuration", "fichier", path, "erreur", err)
+	}
+	cfg := ia.ConfigFrom(values)
+	if cfg.Enabled() {
+		log.Info("création par IA activée", "ia", cfg)
+	} else {
+		log.Info("création par IA désactivée", "raison", "OPENROUTER_API_KEY absente")
+	}
+	return cfg
+}
+
 // tidy range les partitions mal placées dans le dossier de leur artiste et
 // journalise ce qui a été déplacé ou laissé en place.
 func tidy(st *store.Store, log *slog.Logger) {
@@ -92,6 +111,7 @@ func run(addr, songsDir, passwordFile string, log *slog.Logger) error {
 	handler, err := web.New(cat, log, web.Options{
 		PasswordHash: loadPassword(passwordFile, log),
 		Store:        st,
+		IA:           loadIA(passwordFile, log),
 	})
 	if err != nil {
 		return err

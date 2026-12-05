@@ -1,0 +1,32 @@
+{{define "head"}}{{if not .Job.Done}}
+<meta http-equiv="refresh" content="3">{{end}}{{end}}
+{{define "content"}}
+<h1>Création par l'IA</h1>
+{{- if .Job.Label}}
+<p class="ia-lead">{{.Job.Label}}</p>
+{{- end}}
+<ol class="ia-steps">
+  {{- range .Job.Steps}}
+  <li>{{.}}</li>
+  {{- end}}
+</ol>
+{{- if not .Job.Done}}
+<p>Génération en cours… Cette page se met à jour toute seule.</p>
+<form method="post" action="/ia/{{.Job.ID}}/annuler" class="confirm">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <div class="actions"><button type="submit">Annuler</button></div>
+</form>
+{{- else if eq .Job.State "terminée"}}
+<p>La partition est prête (coût : {{cost .Job.Cost}}).</p>
+<p><a class="ia-open" href="/nouvelle?ia={{.Job.ID}}">Ouvrir dans l'éditeur</a></p>
+{{- else if eq .Job.State "invalide"}}
+<div class="error" role="alert">
+  <p>{{.Job.Error}}</p>
+  <ul>{{range .Job.Problems}}<li>{{.}}</li>{{end}}</ul>
+</div>
+<p><a class="ia-open" href="/nouvelle?ia={{.Job.ID}}">Ouvrir quand même dans l'éditeur</a> pour corriger vous-même.</p>
+{{- else}}
+<div class="error" role="alert"><p>{{.Job.Error}}</p></div>
+<p><a href="/ia">Nouvelle demande</a></p>
+{{- end}}
+{{end}}

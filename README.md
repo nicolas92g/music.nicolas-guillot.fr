@@ -97,6 +97,34 @@ Le lien « Connexion » apparaît alors à droite de l'en-tête. Une fois connec
 - **Corbeille** : une chanson supprimée est déplacée dans `songs/.corbeille/<artiste>/`, sous un nom horodaté. Pour la restaurer, replacez le fichier dans `songs/` (sans l'horodatage si vous voulez retrouver la même adresse) : il est rangé et réapparaît aussitôt.
 - **Sécurité** : 5 échecs de connexion en 15 minutes bloquent l'adresse IP pendant 15 minutes. Derrière Caddy, l'adresse du client est lue dans `X-Forwarded-For`, que Caddy renseigne par défaut.
 
+## Création avec l'IA
+
+La page « Créer avec l'IA » (menu de l'administrateur) tire une partition de sources existantes : photos d'une partition papier prises depuis la page (appareil photo du téléphone), images, PDF, fichiers texte ou ChordPro, lien vers une page web de partition, texte collé, et une consigne libre. Un agent d'IA, joint par [OpenRouter](https://openrouter.ai), lit les sources et rend une partition ChordPro valide :
+
+- les accords sont convertis en notation américaine (Rém → Dm) ;
+- s'ils ne sont écrits que sur le premier couplet, ils sont reportés sur les autres (à défaut, l'option de synchronisation des couplets est activée et l'éditeur les place à l'ouverture) ;
+- l'artiste, le style ou la tonalité absents sont cherchés sur internet, avec leurs sources ;
+- les accords viennent uniquement des sources : les recherches ne servent jamais à en trouver d'autres, sauf si les sources n'en contiennent aucun ; les remarques le disent alors, avec la page reprise ;
+- la case « Déduire les accords de la mélodie » autorise l'harmonisation d'une portée sans accords (désactivée par défaut).
+
+Les photos sont réduites dans le navigateur (2000 pixels, JPEG) et envoyées dans l'ordre de la liste (▲▼ pour réordonner, ✕ pour retirer). La génération tourne en arrière-plan (étapes affichées, bouton « Annuler », 4 minutes au plus) ; à la fin, la partition s'ouvre dans l'éditeur, avec les remarques de l'IA, les sources consultées et le coût. **Rien n'est enregistré avant « Enregistrer »**. Les générations récentes de la session restent accessibles une heure depuis la page.
+
+Configuration, dans le même `.env` que le mot de passe (une variable d'environnement du même nom est prioritaire) :
+
+```sh
+OPENROUTER_API_KEY='sk-or-…'                     # obligatoire : sans clé, la page explique comment l'activer
+OPENROUTER_MODEL='deepseek/deepseek-v4.1-flash'   # facultatif : tout modèle OpenRouter qui lit les images et appelle des outils
+OPENROUTER_REASONING=''                           # facultatif : off, low, medium ou high
+```
+
+- **Réflexion** : par défaut, le modèle réfléchit (`low`) quand la demande contient une photo ou un PDF (sans cela, il invente des lignes), et répond directement pour un lien ou un texte, déjà structurés.
+- **Coûts** constatés avec le modèle par défaut : 0,001 à 0,003 $ pour des photos ou un PDF, environ 0,01 $ avec une recherche sur internet (0,008 $ par recherche, 3 au plus). Durée : 5 à 20 secondes. Une limite de dépense peut être fixée sur la clé, dans OpenRouter.
+- **PDF** : son texte est extrait par OpenRouter, qui perd l'alignement des accords au-dessus des paroles : leur position est approximative. Une photo ou une capture des pages donne un meilleur placement.
+- **Limites** : 12 photos ou fichiers et 25 Mio par demande, 20 000 caractères de texte collé, 2 générations simultanées.
+- **Confidentialité** : les sources sont envoyées à OpenRouter et au fournisseur du modèle. La clé n'est jamais envoyée au navigateur ni écrite dans le journal, qui ne contient pas non plus le contenu des sources : seulement la durée, le coût et le nombre d'appels de chaque génération.
+- **Pages lues** : seulement des adresses publiques en `http` ou `https` (jamais le serveur lui-même ni le réseau local), 2 Mio et 15 secondes au plus.
+- Une partition tirée d'un site ou d'un recueil reste soumise au droit d'auteur : elle est pour un usage personnel.
+
 ## Tests
 
 ```sh
@@ -129,7 +157,7 @@ Le script demande une fois le mot de passe `sudo` du Pi, puis :
 - crée `/opt/partitions` (avec `songs/` et `sauvegardes/`), appartenant à votre utilisateur ;
 - installe et active le service du site et le minuteur de sauvegarde, adaptés à votre utilisateur ;
 - installe une règle `sudo` (`/etc/sudoers.d/partitions`) qui autorise **uniquement** le redémarrage du service sans mot de passe : les déploiements suivants n'en demandent plus ;
-- copie votre `.env` si le Pi n'en a pas (sinon le site est en lecture seule) ;
+- copie votre `.env` si le Pi n'en a pas (sinon le site est en lecture seule ; il contient aussi la clé OpenRouter s'il y en a une) ;
 - avec `--avec-partitions`, copie votre dossier `songs/`, **seulement si celui du Pi est vide** : il refuse d'écraser des partitions existantes.
 
 Relancer `--installer` plus tard est sans danger : il met à jour les unités systemd, sans toucher aux partitions ni au `.env`.
@@ -163,6 +191,15 @@ Sur le Pi :
 ```sh
 /opt/partitions/partitions version   # version en ligne
 journalctl -u partitions -f          # journal (fichiers ignorés, connexions, enregistrements)
+```
+
+**Activer la création avec l'IA sur un Pi déjà installé** : ajoutez la clé au `.env` du Pi, puis redémarrez le service :
+
+```sh
+ssh pi@raspberrypi
+nano /opt/partitions/.env        # ajouter la ligne OPENROUTER_API_KEY='sk-or-…'
+sudo systemctl restart partitions
+journalctl -u partitions -n 5    # « création par IA activée » (modèle affiché, jamais la clé)
 ```
 
 Les fichiers installés sont dans `deploy/` : `partitions.service` (site), `partitions-sauvegarde.service` et `.timer` (sauvegarde), `sauvegarde.sh`.
@@ -245,6 +282,8 @@ internal/chordpro/   parseur ChordPro et modèle de chanson
 internal/catalog/    chargement du dossier, tri, regroupements artiste/style
 internal/auth/       mot de passe, sessions, limitation des tentatives
 internal/store/      écriture atomique, conflits, création, rangement par artiste, corbeille
+internal/ia/         création par IA : agent OpenRouter, lecture protégée des pages web, tâches en arrière-plan
+internal/envfile/    lecture de la configuration (.env et variables d'environnement)
 internal/web/        routes, templates/ et static/ (embarqués dans le binaire)
 internal/web/jstest/ tests de la transposition
 deploy/              déploiement et sauvegarde : scripts, unités systemd, tests
