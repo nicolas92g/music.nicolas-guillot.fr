@@ -109,7 +109,7 @@ Le système MUST ignorer les directives inconnues sans erreur. Un fichier sans t
 - **THEN** le site affiche la version corrigée
 
 ### Requirement: Dossier d'artiste
-Le nom du dossier d'une chanson SHALL être dérivé de son artiste comme l'adresse de la page de l'artiste (minuscules, sans accents, mots séparés par des tirets). Une chanson sans artiste MUST être rangée dans `_inconnu`. Si le nom obtenu est `artiste`, `style`, `chanson` ou `static`, `-2` lui est ajouté pour ne pas masquer une page du site.
+Le nom du dossier d'une chanson SHALL être dérivé de son artiste comme l'adresse de la page de l'artiste (minuscules, sans accents, mots séparés par des tirets). Une chanson sans artiste MUST être rangée dans `_inconnu`. Si le nom obtenu est `artiste`, `style`, `chanson`, `static` ou `ia`, `-2` lui est ajouté pour ne pas masquer une page du site.
 
 #### Scenario: Artiste accentué
 - **WHEN** une chanson a pour artiste « Guillaume de Machaut »
@@ -122,6 +122,10 @@ Le nom du dossier d'une chanson SHALL être dérivé de son artiste comme l'adre
 #### Scenario: Nom réservé
 - **WHEN** une chanson a pour artiste « Style »
 - **THEN** son fichier est rangé dans le dossier `style-2`
+
+#### Scenario: Nom réservé par la création par l'IA
+- **WHEN** une chanson a pour artiste « IA »
+- **THEN** son fichier est rangé dans le dossier `ia-2`
 
 ### Requirement: Rangement automatique
 Au démarrage, puis à chaque changement détecté dans le dossier des partitions, le système SHALL déplacer dans le dossier de son artiste tout fichier `.cho` mal placé : à la racine, ou dans un sous-dossier qui ne correspond pas à son artiste. Le contenu du fichier et son nom MUST être conservés ; en cas de nom déjà pris, un suffixe `-2`, `-3`… est ajouté. Un fichier illisible ou sans titre MUST rester en place.
