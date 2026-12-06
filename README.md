@@ -245,7 +245,7 @@ partitions.example.org {
 }
 ```
 
-Le flux de la séance de défilement partagé (`/seance/flux`) est envoyé avec `Cache-Control: no-cache, no-transform` pour que le proxy ne le compresse ni ne le retienne. Si les positions arrivent par paquets à travers Caddy, excluez-le de la compression :
+Le flux de la séance de défilement partagé (`/seance/flux`) est envoyé avec `Cache-Control: no-cache, no-transform` pour que le proxy ne le compresse ni ne le retienne. Caddy 2.6 le transmet tel quel (vérifié sur le Pi). Si, avec une autre version, les positions arrivent par paquets, excluez-le de la compression :
 
 ```
 partitions.example.org {

@@ -115,9 +115,8 @@
   - le changement de rôle (deux pilotes) ;
   - la fin de séance (pastille retirée) ;
   - aucune erreur JavaScript et aucun défilement horizontal.
-- [ ] 7.3 Après le déploiement sur le Pi :
-  - vérifier avec `curl -N`, à travers Caddy, que les événements arrivent sans retard ; sinon, appliquer et documenter l'exclusion de `/seance/flux` de `encode` ;
-  - faire un essai réel entre deux téléphones (wifi, puis 4G).
+- [x] 7.3 Après le déploiement sur le Pi, vérifier avec `curl -N`, à travers Caddy (2.6.2, `encode gzip`), que les événements arrivent sans retard ; sinon, appliquer et documenter l'exclusion de `/seance/flux` de `encode`. Vérifié sur une instance d'essai isolée : flux non compressé (`no-transform` respecté), positions reçues 45 à 75 ms après l'envoi, aucun réglage de Caddy nécessaire
+- [ ] 7.4 Essai réel entre deux téléphones sur le site en ligne (wifi, puis 4G) : suivi ligne pour ligne, pause et reprise, écran allumé, reprise après une mise en veille
 
 ## Workflow follow-up
 
