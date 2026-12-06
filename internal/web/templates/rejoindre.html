@@ -1,0 +1,19 @@
+{{define "content"}}
+<h1>Rejoindre la séance</h1>
+{{- if .Open}}
+<form class="seance-join" data-role="{{.DefaultRole}}">
+  <p>Dans une séance de défilement partagé, l'écran des suiveurs suit le défilement des pilotes, sur la même chanson.</p>
+  <fieldset>
+    <legend>Votre rôle</legend>
+    <label class="seance-role"><input type="radio" name="role" value="pilote"{{if eq .DefaultRole "pilote"}} checked{{end}}> <span><strong>Pilote</strong> : je fais défiler la partition</span></label>
+    <label class="seance-role"><input type="radio" name="role" value="suiveur"{{if eq .DefaultRole "suiveur"}} checked{{end}}> <span><strong>Suiveur</strong> : mon écran suit</span></label>
+  </fieldset>
+  <p class="error seance-error" role="alert" hidden></p>
+  <button type="submit">Rejoindre</button>
+  <noscript><p class="error">La séance demande JavaScript.</p></noscript>
+</form>
+{{- else}}
+<p class="error" role="alert">Aucune séance en cours : elle a été terminée ou a expiré. Demandez un nouveau QR code.</p>
+{{- end}}
+<script type="module" src="{{asset "seance-pages.js"}}"></script>
+{{end}}

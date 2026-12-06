@@ -8,7 +8,7 @@
 <script src="{{asset "menu.js"}}"></script>
 {{- block "head" .}}{{end}}
 </head>
-<body>
+<body{{with .Seance}} data-seance="{{.Role}}"{{if .Admin}} data-seance-admin{{end}}{{end}}>
 <header class="site">
   <a class="brand" href="/">Partitions</a>
   <button type="button" class="burger" aria-controls="menu" aria-expanded="false" aria-label="Menu"></button>
@@ -23,6 +23,7 @@
     {{- if .IA}}
     <a href="/ia">Créer avec l'IA</a>
     {{- end}}
+    <a href="/seance">Séance</a>
     <form method="post" action="/deconnexion"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit" class="link">Déconnexion</button></form>
   </div>
   {{- else if .EditEnabled}}

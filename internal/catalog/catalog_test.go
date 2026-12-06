@@ -290,6 +290,7 @@ func TestArtistDir(t *testing.T) {
 		"":                     UnknownArtistSlug,
 		"Style":                "style-2",
 		"IA":                   "ia-2",
+		"Séance":               "seance-2",
 		"STATIC":               "static-2",
 		"Artistes":             "artistes",
 	}

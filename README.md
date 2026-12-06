@@ -8,12 +8,13 @@ Petit site web pour consulter des partitions de guitare (paroles + accords). Il 
 - Taille de la partition réglable (A− / A+, de 60 % à 160 %, mémorisée), police plus compacte sur téléphone
 - Navigation par artiste et par style
 - Création, modification et suppression des partitions depuis le site, réservées à l'administrateur
+- Séance de défilement partagé : une personne fait défiler la partition sur son téléphone, celui du guitariste suit
 
 ## Format des partitions
 
 Chaque chanson est un fichier texte [ChordPro](https://www.chordpro.org/) d'extension `.cho`, rangé dans le dossier `songs/` par artiste : `songs/<artiste>/<titre>.cho`. Le chemin donne l'URL : `songs/gilles-vigneault/le-vent-du-nord.cho` est servi à `/gilles-vigneault/le-vent-du-nord`. Les anciennes adresses `/chanson/<titre>` redirigent vers la nouvelle.
 
-Le rangement est **automatique** : au démarrage et dès qu'un fichier change, tout `.cho` mal placé (posé à la racine de `songs/`, ou dans le dossier d'un autre artiste) est déplacé dans le dossier de son artiste, sans que son contenu ni son nom changent (`-2`, `-3`… si le nom est déjà pris). Le nom du dossier est celui de l'adresse de la page de l'artiste (minuscules, sans accents, tirets) ; les chansons sans artiste vont dans `_inconnu/`. Il suffit donc de copier un fichier dans `songs/` : il se range tout seul. Changer l'artiste d'une chanson (dans l'éditeur du site ou à la main) déplace son fichier ; changer son titre ne renomme rien. Un fichier illisible ou sans titre reste à la racine, avec un avertissement dans le journal.
+Le rangement est **automatique** : au démarrage et dès qu'un fichier change, tout `.cho` mal placé (posé à la racine de `songs/`, ou dans le dossier d'un autre artiste) est déplacé dans le dossier de son artiste, sans que son contenu ni son nom changent (`-2`, `-3`… si le nom est déjà pris). Le nom du dossier est celui de l'adresse de la page de l'artiste (minuscules, sans accents, tirets) ; les chansons sans artiste vont dans `_inconnu/`. Il suffit donc de copier un fichier dans `songs/` : il se range tout seul. Changer l'artiste d'une chanson (dans l'éditeur du site ou à la main) déplace son fichier ; changer son titre ne renomme rien. Un fichier illisible ou sans titre reste à la racine, avec un avertissement dans le journal. Les noms `artiste`, `style`, `chanson`, `static`, `ia` et `seance` sont réservés aux pages du site : un artiste qui porte l'un d'eux est rangé dans `<nom>-2`.
 
 ```
 {title: Le vent du nord}          obligatoire ({t: ...} accepté)
@@ -140,6 +141,20 @@ OPENROUTER_REASONING=''                           # facultatif : off, low, mediu
 - **Pages lues** : seulement des adresses publiques en `http` ou `https` (jamais le serveur lui-même ni le réseau local), 2 Mio et 15 secondes au plus.
 - Une partition tirée d'un site ou d'un recueil reste soumise au droit d'auteur : elle est pour un usage personnel.
 
+## Séance de défilement partagé
+
+Pour jouer sans lâcher la guitare : une autre personne fait défiler la partition sur son téléphone, et le vôtre suit, au même endroit du texte.
+
+- **Ouvrir** : menu de l'administrateur → « Séance », choisir son rôle (**suiveur** : mon écran suit ; **pilote** : je fais défiler), puis « Ouvrir la séance ». Une seule séance à la fois : en ouvrir une nouvelle termine l'ancienne.
+- **Inviter** : la page affiche un QR code et le lien (« Partager le lien » sur téléphone). La personne scanne le QR code, choisit son rôle (l'inverse du vôtre par défaut) et touche « Rejoindre » : elle arrive sur la chanson que vous avez ouverte. Pas de compte à créer ; 10 participants au plus.
+- **Synchronisation par chanson** : chacun navigue librement ; le défilement se synchronise entre les participants qui ont la même chanson ouverte. En arrivant sur une chanson suivie, on est placé à la position en cours. La position est une ligne de la partition, pas des pixels : elle est juste quels que soient l'écran, la taille de police, la notation, la transposition ou l'affichage des accords de chacun.
+- **Rôles** : tout le monde peut piloter. Une pastille en bas de l'écran donne le rôle et le nombre de présents ; la toucher permet de changer de rôle ou de quitter la séance. Avec plusieurs pilotes, le dernier qui fait défiler l'emporte.
+- **Pause** : un suiveur qui fait défiler lui-même met le suivi en pause ; « Reprendre le suivi » le replace à la position en cours.
+- **Écran allumé** : pendant la séance, la page demande au téléphone de ne pas se mettre en veille (si le navigateur le permet ; sinon, la pastille le signale).
+- **Fin** : « Terminer la séance » sur la page « Séance ». Une séance se termine aussi seule après 2 heures sans activité, au plus tard 12 heures après son ouverture, et à chaque redémarrage du serveur (déploiement compris) : elle n'existe qu'en mémoire.
+
+Sécurité : le code d'invitation (128 bits aléatoires) est placé après `#` dans le lien, la partie d'une adresse que le navigateur n'envoie jamais au serveur : il n'apparaît dans aucun journal. La page « Rejoindre » le transmet dans une requête, puis le serveur pose un cookie de participant (`HttpOnly`, `SameSite=Strict`). Les envois d'un autre site sont refusés, les positions sont vérifiées (chanson existante, ligne dans les limites), un suiveur ne peut rien envoyer, le débit est limité, et 5 codes faux en 15 minutes bloquent l'adresse IP pendant 15 minutes. Les positions arrivent par un flux d'événements (SSE) qui reste ouvert : il doit traverser le reverse proxy sans être retenu (voir HTTPS).
+
 ## Tests
 
 ```sh
@@ -230,6 +245,16 @@ partitions.example.org {
 }
 ```
 
+Le flux de la séance de défilement partagé (`/seance/flux`) est envoyé avec `Cache-Control: no-cache, no-transform` pour que le proxy ne le compresse ni ne le retienne. Si les positions arrivent par paquets à travers Caddy, excluez-le de la compression :
+
+```
+partitions.example.org {
+    @compressible not path /seance/flux
+    encode @compressible gzip
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
 ### 5. Sauvegarde sur Google Drive
 
 Chaque nuit (vers 3 h 30), `deploy/sauvegarde.sh` crée un zip daté du dossier des partitions, corbeille comprise (`partitions-AAAA-MM-JJ.zip`), le garde dans `/opt/partitions/sauvegardes` et l'envoie sur Google Drive avec [rclone](https://rclone.org/). Seuls les **7 zips les plus récents** sont conservés, sur le Pi comme sur Drive, et les anciens ne sont supprimés qu'après un envoi réussi. Si le Pi était éteint à l'heure prévue, la sauvegarde est faite à son prochain démarrage. Les fichiers ne sont pas chiffrés.
@@ -298,9 +323,10 @@ internal/catalog/    chargement du dossier, tri, regroupements artiste/style
 internal/auth/       mot de passe, sessions, limitation des tentatives
 internal/store/      écriture atomique, conflits, création, rangement par artiste, corbeille
 internal/ia/         création par IA : agent OpenRouter, lecture protégée des pages web, tâches en arrière-plan
+internal/seance/     séance de défilement partagé : participants, relais des positions, limites, expiration
 internal/envfile/    lecture de la configuration (.env et variables d'environnement)
 internal/web/        routes, templates/ et static/ (embarqués dans le binaire)
-internal/web/jstest/ tests de la transposition
+internal/web/jstest/ tests JavaScript (transposition, éditeur, position de la séance)
 deploy/              déploiement et sauvegarde : scripts, unités systemd, tests
 songs/               partitions (hors du dépôt)
 ```

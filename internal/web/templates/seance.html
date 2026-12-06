@@ -1,0 +1,38 @@
+{{define "content"}}
+<h1>Séance de défilement partagé</h1>
+<p class="seance-intro">Une autre personne fait défiler la partition sur son téléphone, et le vôtre suit, au même endroit du texte, quels que soient l'écran, la police ou la transposition de chacun. Le défilement se synchronise dès que des participants ont la même chanson ouverte.</p>
+{{- if .Status.Open}}
+<section class="seance-invite" aria-label="Invitation">
+  <h2>Invitation</h2>
+  <p>Faites scanner ce QR code avec l'appareil photo d'un téléphone, ou partagez le lien.</p>
+  <div class="seance-qr">{{.QR}}</div>
+  <p class="seance-link"><input type="text" id="seance-lien" value="{{.Link}}" readonly aria-label="Lien d'invitation">
+  <button type="button" class="seance-share" hidden>Partager le lien</button></p>
+  <p class="seance-note">Le lien donne accès à la séance : ne le partagez qu'avec les personnes présentes.</p>
+</section>
+<section class="seance-state" aria-label="Participants">
+  <h2>Participants</h2>
+  <p>{{.Status.Pilots}} pilote{{if gt .Status.Pilots 1}}s{{end}}, {{.Status.Followers}} suiveur{{if gt .Status.Followers 1}}s{{end}} · {{.Status.Connected}} sur une chanson en ce moment. <a href="/seance">Actualiser</a></p>
+  {{- with .Here}}
+  <p>Sur cet appareil, vous êtes <strong>{{.Role}}</strong>. Ouvrez une chanson : le rôle se change en bas de l'écran.</p>
+  {{- else}}
+  <p>Cet appareil ne participe pas à la séance : ouvrez le lien d'invitation pour la rejoindre.</p>
+  {{- end}}
+  <form method="post" action="/seance/terminer" class="seance-end">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <button type="submit" class="danger">Terminer la séance</button>
+  </form>
+  <p class="seance-note">La séance se termine seule après 2 heures sans activité, et au plus tard 12 heures après son ouverture. Un redémarrage du serveur la termine aussi.</p>
+</section>
+{{- end}}
+<form method="post" action="/seance" class="seance-open">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <fieldset>
+    <legend>{{if .Status.Open}}Nouvelle séance (termine celle en cours){{else}}Ouvrir une séance{{end}}</legend>
+    <label class="seance-role"><input type="radio" name="role" value="suiveur" checked> <span><strong>Suiveur</strong> : mon écran suit, je garde les mains sur la guitare</span></label>
+    <label class="seance-role"><input type="radio" name="role" value="pilote"> <span><strong>Pilote</strong> : c'est moi qui fais défiler</span></label>
+  </fieldset>
+  <button type="submit">{{if .Status.Open}}Ouvrir une nouvelle séance{{else}}Ouvrir la séance{{end}}</button>
+</form>
+<script type="module" src="{{asset "seance-pages.js"}}"></script>
+{{end}}

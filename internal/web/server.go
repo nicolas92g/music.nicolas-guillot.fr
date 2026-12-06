@@ -15,11 +15,13 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"partitions/internal/auth"
 	"partitions/internal/catalog"
 	"partitions/internal/chordpro"
 	"partitions/internal/ia"
+	"partitions/internal/seance"
 	"partitions/internal/store"
 )
 
@@ -50,6 +52,10 @@ type Server struct {
 	limiter  *auth.Limiter
 	jobs     *ia.Jobs   // générations par IA ; nil sans clé ou sans édition
 	iaModels *ia.Models // modèles proposés, avec leurs prix
+	// Séance de défilement partagé ; nil sans édition.
+	seance        *seance.Hub
+	seanceLimiter *auth.Limiter // codes d'invitation faux, par adresse IP
+	seancePing    time.Duration
 }
 
 // New prépare les templates et les routes du site.
@@ -79,7 +85,7 @@ func New(cat *catalog.Catalog, log *slog.Logger, opts Options) (*Server, error) 
 	s := &Server{cat: cat, log: log, pages: map[string]*template.Template{}, mux: http.NewServeMux(), songs: http.NewServeMux(),
 		hash: opts.PasswordHash, store: opts.Store, sessions: auth.NewSessions(), limiter: auth.NewLimiter()}
 	for _, name := range []string{"songs.html", "song.html", "groups.html", "group.html", "notfound.html",
-		"login.html", "editor.html", "delete.html", "ia.html", "ia_job.html"} {
+		"login.html", "editor.html", "delete.html", "ia.html", "ia_job.html", "seance.html", "rejoindre.html"} {
 		t, err := template.New(name).Funcs(funcs).ParseFS(templateFS, "templates/base.html", "templates/"+name)
 		if err != nil {
 			return nil, err
@@ -108,8 +114,12 @@ func New(cat *catalog.Catalog, log *slog.Logger, opts Options) (*Server, error) 
 	if opts.PasswordHash != nil && opts.IA.Enabled() {
 		s.jobs, s.iaModels = ia.NewJobs(ia.NewAgent(opts.IA), log), ia.NewModels(opts.IA, log)
 	}
+	if opts.PasswordHash != nil {
+		s.seance, s.seanceLimiter, s.seancePing = seance.NewHub(seance.Options{}), auth.NewLimiter(), seancePing
+	}
 	s.routeEditing()
 	s.routeIA()
+	s.routeSeance()
 	s.songs.HandleFunc("/", s.notFound)
 	s.mux.Handle("/", s.songs)
 	return s, nil
@@ -172,6 +182,9 @@ type Layout struct {
 	EditEnabled bool   // un mot de passe est configuré
 	IA          bool   // création par IA disponible (administrateur, clé configurée)
 	Path        string // page courante, pour revenir après connexion
+	// Seance : participant d'une séance de défilement partagé (pages de
+	// chanson seulement) ; nil sinon.
+	Seance *seanceMember
 }
 
 func (l *Layout) layout() *Layout { return l }
@@ -252,6 +265,10 @@ func (s *Server) handleSong(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view := newSongView(song)
+	if view.Seance = s.seanceMember(r); view.Seance != nil {
+		// Page propre à ce participant : jamais en cache.
+		w.Header().Set("Cache-Control", "no-store")
+	}
 	s.render(w, r, http.StatusOK, "song.html", &view)
 }
 

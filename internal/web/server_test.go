@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -94,10 +95,11 @@ func TestPageChanson(t *testing.T) {
 		`href="/style/folk">folk</a>`, `href="/style/rock">rock</a>`,
 		"Capo 2",
 		`data-key="A"`,
-		`<section class="block grid"><h2>Intro</h2>`,
-		`<section class="block verse"><h2>Couplet 1</h2>`,
-		`<section class="block chorus"><h2>Refrain</h2>`,
-		`<p class="comment">Arpèges</p>`,
+		`<section class="block grid"><h2 data-r="0">Intro</h2>`,
+		`<div class="grid-row" data-r="1">`,
+		`<section class="block verse"><h2 data-r="2">Couplet 1</h2>`,
+		`<section class="block chorus"><h2 data-r="4">Refrain</h2>`,
+		`<p class="comment" data-r="6">Arpèges</p>`,
 		`data-chord="Em"`,
 	)
 }
@@ -374,5 +376,37 @@ func TestBoutonAccords(t *testing.T) {
 		`<button type="button" data-size="1" aria-label="Agrandir la taille">A+</button>`)
 	if n := strings.Count(body, "chords-only"); n != 1 {
 		t.Errorf("une seule ligne d'accords seuls attendue, %d trouvées", n)
+	}
+}
+
+// TestReperesDeDefilement vérifie que les repères data-r de la page chanson
+// se suivent depuis 0 et que leur nombre égale celui que le serveur utilise
+// pour vérifier les positions de la séance de défilement partagé.
+func TestReperesDeDefilement(t *testing.T) {
+	songs := map[string]string{
+		"a.cho": sample["avec-capo.cho"],
+		"b.cho": "{title: B}\n{artist: Moi}\n{start_of_chorus: Refrain}\n[C]Souf[G]fle\n\n[Am] [F]\n{end_of_chorus}\n{start_of_verse}\nUn\nDeux\n{end_of_verse}\n{chorus}\n{comment: fin}\n{start_of_grid}\n| C . | G . |\n| F . | C . |\n{end_of_grid}\n",
+		"c.cho": "{title: C}\n{artist: Moi}\n",
+	}
+	s := newTestServer(t, songs)
+	re := regexp.MustCompile(`data-r="(\d+)"`)
+	for _, id := range []string{"moi/a", "moi/b", "moi/c"} {
+		_, body := get(t, s, "/"+id)
+		m := re.FindAllStringSubmatch(body, -1)
+		for i, x := range m {
+			if x[1] != strconv.Itoa(i) {
+				t.Errorf("%s : repère n° %d numéroté %s", id, i, x[1])
+				break
+			}
+		}
+		if n := s.anchors(id); n != len(m) {
+			t.Errorf("%s : %d repères dans la page, %d comptés par le serveur", id, len(m), n)
+		}
+	}
+	if s.anchors("moi/b") < 10 {
+		t.Errorf("moi/b : %d repères seulement", s.anchors("moi/b"))
+	}
+	if s.anchors("moi/inconnue") != 0 {
+		t.Error("chanson inconnue : aucun repère attendu")
 	}
 }

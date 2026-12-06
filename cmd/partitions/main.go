@@ -124,6 +124,9 @@ func run(addr, songsDir, passwordFile string, log *slog.Logger) error {
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
+	// Les flux de la séance de défilement partagé restent ouverts : ils sont
+	// fermés à l'arrêt, sinon Shutdown les attendrait jusqu'au délai.
+	srv.RegisterOnShutdown(handler.Shutdown)
 
 	// Arrêt propre sur SIGINT / SIGTERM (systemd).
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

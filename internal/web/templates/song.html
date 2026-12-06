@@ -50,9 +50,9 @@
 {{range .Blocks}}
 {{- if .IsGrid}}
 <section class="block grid">
-  {{- if .Label}}<h2>{{.Label}}</h2>{{end}}
+  {{- if .Label}}<h2 data-r="{{.LabelR}}">{{.Label}}</h2>{{end}}
   {{- range .Rows}}
-  <div class="grid-row">
+  <div class="grid-row" data-r="{{.R}}">
     {{- range .Measures}}<span class="measure">
       {{- range .Beats}}{{if .Hold}}<span class="beat hold">·</span>{{else}}<span class="beat">{{if .Invalid}}<span class="c invalid" title="Accord invalide">{{.Chord}}</span>{{else}}<span class="c" data-chord="{{.Chord}}">{{.Chord}}</span>{{end}}</span>{{end}}{{end -}}
     </span>{{end -}}
@@ -62,14 +62,14 @@
 </section>
 {{- else}}
 <section class="block {{.Class}}">
-  {{- if .Label}}<h2>{{.Label}}</h2>{{end}}
+  {{- if .Label}}<h2 data-r="{{.LabelR}}">{{.Label}}</h2>{{end}}
   {{- range .Lines}}
   {{- if .Comment}}
-  <p class="comment">{{.Comment}}</p>
+  <p class="comment" data-r="{{.R}}">{{.Comment}}</p>
   {{- else if .Empty}}
-  <div class="gap"></div>
+  <div class="gap" data-r="{{.R}}"></div>
   {{- else}}
-  <div class="line{{if .HasChords}} has-chords{{end}}{{if .NoLyrics}} chords-only{{end}}">
+  <div class="line{{if .HasChords}} has-chords{{end}}{{if .NoLyrics}} chords-only{{end}}" data-r="{{.R}}">
     {{- range $i, $w := .Words}}{{if $i}} {{end}}<span class="w">
       {{- range $w}}<span class="seg"><span class="ch">{{if .Chord}}{{if .InvalidChord}}<span class="c invalid" title="Accord invalide">{{.Chord}}</span>{{else}}<span class="c" data-chord="{{.Chord}}">{{.Chord}}</span>{{end}}{{end}}</span><span class="ly">{{.Text}}</span></span>{{end -}}
     </span>{{end -}}
@@ -81,4 +81,7 @@
 {{end}}
 </article>
 <script type="module" src="{{asset "song.js"}}"></script>
+{{- if .Seance}}
+<script type="module" src="{{asset "seance.js"}}"></script>
+{{- end}}
 {{end}}

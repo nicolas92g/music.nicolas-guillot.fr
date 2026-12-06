@@ -474,3 +474,54 @@ a.ia-open { display: inline-block; padding: .65rem 1.25rem; border-radius: 8px; 
 .ia-notes p { margin: .4rem 0; }
 .ia-notes-title { font-weight: 600; }
 .ia-cost { font-size: .85rem; color: var(--muted); }
+
+/* --- Séance de défilement partagé ---------------------------------------------- */
+
+.seance-intro, .seance-note { color: var(--muted); }
+.seance-note { font-size: .85rem; }
+.seance-qr { max-width: 16rem; margin: .5rem 0; }
+.seance-qr svg { display: block; width: 100%; height: auto; border-radius: .4rem; }
+.seance-link { display: flex; flex-wrap: wrap; gap: .5rem; }
+.seance-link input { flex: 1 1 14rem; min-width: 0; font: inherit; font-size: .85rem; padding: .4rem .5rem;
+  border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--fg); }
+.seance-link button { font: inherit; padding: .4rem 1rem; border: 1px solid var(--accent); border-radius: 4px;
+  background: var(--bg); color: var(--accent); cursor: pointer; }
+form.seance-open, form.seance-join { max-width: 32rem; }
+.seance-open fieldset, .seance-join fieldset { border: 1px solid var(--line); border-radius: .5rem; margin: .75rem 0; }
+.seance-role { display: flex; gap: .6rem; align-items: flex-start; padding: .45rem 0; cursor: pointer; }
+.seance-role input { width: 1.2rem; height: 1.2rem; margin: .15rem 0 0; flex: none; accent-color: var(--accent); }
+form.seance-join button[type=submit], form.seance-open button[type=submit] { min-height: 2.75rem; }
+
+/* Pastille de séance, en bas de l'écran des pages de chanson. */
+body[data-seance] main { padding-bottom: 5rem; }
+.seance-dock {
+  position: fixed; right: max(.75rem, env(safe-area-inset-right)); bottom: max(.75rem, env(safe-area-inset-bottom));
+  left: .75rem; display: flex; justify-content: flex-end; align-items: center; gap: .5rem; flex-wrap: wrap;
+  pointer-events: none; z-index: 20;
+}
+.seance-dock button { pointer-events: auto; font: inherit; cursor: pointer; border-radius: 2rem; min-height: 2.5rem; }
+.seance-pill {
+  padding: .35rem .9rem; font-size: .85rem; border: 1px solid var(--line); background: var(--bg); color: var(--muted);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .15); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.seance-pill.active { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.seance-resume[hidden] { display: none; }
+.seance-resume { padding: .35rem 1rem; border: 1px solid var(--accent); background: var(--accent); color: #fff; font-weight: 600;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .2); }
+.seance-panel {
+  position: fixed; right: .75rem; bottom: 4.25rem; left: .75rem; max-width: 22rem; margin-left: auto; z-index: 21;
+  display: flex; flex-direction: column; gap: .6rem; padding: .8rem; border: 1px solid var(--line); border-radius: .6rem;
+  background: var(--bg); box-shadow: 0 4px 16px rgba(0, 0, 0, .2);
+}
+.seance-panel[hidden] { display: none; }
+.seance-panel button { font: inherit; min-height: 2.5rem; padding: 0 .9rem; border: 1px solid var(--line); border-radius: .4rem;
+  background: var(--bg); color: var(--fg); cursor: pointer; }
+.seance-roles { display: flex; gap: .4rem; }
+.seance-roles button { flex: 1; }
+.seance-roles button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.seance-help { margin: 0; font-size: .85rem; color: var(--muted); }
+.seance-panel .seance-leave { border-color: #c0392b; color: #c0392b; }
+
+@media print {
+  .seance-dock, .seance-panel { display: none; }
+}
