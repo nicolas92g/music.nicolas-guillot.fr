@@ -92,7 +92,7 @@ if (panel) {
     sizeOut.textContent = `${Math.round(size * 100)} %`;
     for (const b of sizeButtons) {
       const n = Number(b.dataset.size);
-      b.disabled = (n < 0 && size <= SIZE_MIN) || (n > 0 && size >= SIZE_MAX) || (n === 0 && size === 1);
+      b.disabled = (n < 0 && size <= SIZE_MIN) || (n > 0 && size >= SIZE_MAX);
     }
   };
 
@@ -108,7 +108,7 @@ if (panel) {
     if (resize) {
       const n = Number(resize.dataset.size);
       // Arrondi au dixième : pas de dérive des additions successives.
-      size = n === 0 ? 1 : Math.min(SIZE_MAX, Math.max(SIZE_MIN, Math.round((size + n * SIZE_STEP) * 10) / 10));
+      size = Math.min(SIZE_MAX, Math.max(SIZE_MIN, Math.round((size + n * SIZE_STEP) * 10) / 10));
       saveSize(size);
       apply();
       return;
