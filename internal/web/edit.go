@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"partitions/internal/auth"
+	"partitions/internal/catalog"
 	"partitions/internal/chordpro"
 	"partitions/internal/ia"
 	"partitions/internal/store"
@@ -27,7 +28,6 @@ const sessionCookie = "session"
 // newSongTemplate pré-remplit l'éditeur d'une nouvelle chanson.
 const newSongTemplate = `{title: Titre de la chanson}
 {artist: Artiste}
-{meta: style Style}
 
 {start_of_verse: Couplet 1}
 [C]Paroles du premier [G]couplet
@@ -194,6 +194,7 @@ type editorPage struct {
 	Conflict bool
 	IA       *ia.Snapshot // proposition de l'IA : remarques, sources, coût
 	Unsaved  bool         // contenu pas encore enregistré (protection de sortie)
+	Styles   []string     // styles déjà utilisés, proposés dans l'éditeur visuel
 }
 
 func (s *Server) handleEditForm(w http.ResponseWriter, r *http.Request) {
@@ -208,6 +209,7 @@ func (s *Server) handleEditForm(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) editorFor(id, text, version string) *editorPage {
 	p := &editorPage{Title: "Nouvelle chanson", Action: "/nouvelle", Cancel: "/", Text: text, Version: version}
+	p.Styles = s.styleNames()
 	if id != "" {
 		p.ID, p.Action, p.Cancel = id, "/"+id+"/modifier", "/"+id
 		p.Title = "Modifier"
@@ -216,6 +218,18 @@ func (s *Server) editorFor(id, text, version string) *editorPage {
 		}
 	}
 	return p
+}
+
+// styleNames renvoie les styles déjà utilisés sur le site, sans le groupe
+// « Sans style ».
+func (s *Server) styleNames() []string {
+	var out []string
+	for _, g := range s.cat.Styles() {
+		if g.Slug != catalog.NoStyleSlug {
+			out = append(out, g.Name)
+		}
+	}
+	return out
 }
 
 // submittedText lit le texte envoyé, en ramenant les fins de ligne des

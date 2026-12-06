@@ -56,6 +56,12 @@ L'agent SHALL produire une partition ChordPro valide au sens du site :
 
 Si sa première réponse n'est pas valide, les problèmes MUST lui être renvoyés pour correction. Si la réponse reste invalide, l'échec MUST être signalé à l'administrateur, avec le texte obtenu pour qu'il puisse le corriger lui-même.
 
+Les styles déjà utilisés sur le site SHALL être transmis à l'agent, qui MUST choisir en priorité parmi eux, avec la même orthographe, et ne créer un nouveau style que si aucun ne convient.
+
+#### Scenario: Style existant réutilisé
+- **WHEN** le site a déjà le style « Variété » et que l'agent transcrit une chanson de variété
+- **THEN** la partition produite porte `{meta: style Variété}` plutôt qu'une variante (« variété française », « Variete »)
+
 #### Scenario: Notation française dans la source
 - **WHEN** la partition photographiée porte des accords en notation française (« Rém », « Sol7 »)
 - **THEN** la partition produite les écrit en notation américaine (« Dm », « G7 »)

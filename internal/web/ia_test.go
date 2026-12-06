@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"partitions/internal/catalog"
+	"partitions/internal/chordpro"
 	"partitions/internal/ia"
 	"partitions/internal/store"
 )
@@ -187,6 +188,9 @@ func TestIAMenuEtAcces(t *testing.T) {
 
 func TestIAParcoursComplet(t *testing.T) {
 	e, f := newIAEnv(t, iaKey)
+	existing, _ := chordpro.Check("{title: Déjà là}\n{meta: style Ballade}\n")
+	existing.ID = "moi/deja-la"
+	e.s.cat.Put(existing)
 	cookie, csrf := e.login()
 	rec := e.postIA(cookie, map[string]string{"csrf": csrf, "texte": "paroles collées", "consigne": "capo 2", "melodie": "1"},
 		[]piece{{"page2.png", png}, {"page1.jpg", jpeg}, {"accords.cho", "{title: X}\n[C]la"}}, true)
@@ -210,13 +214,16 @@ func TestIAParcoursComplet(t *testing.T) {
 		!strings.Contains(sent, "Option activée") || !strings.Contains(sent, `"model":"test/modele"`) {
 		t.Errorf("requête au modèle : %.600s", sent)
 	}
+	if !strings.Contains(sent, "Styles déjà utilisés sur le site : « Ballade »") {
+		t.Errorf("styles du site non transmis : %.800s", sent)
+	}
 
 	// L'éditeur s'ouvre avec la partition et les remarques, sans rien enregistrer.
 	ed := e.do("GET", "/nouvelle?ia="+created.ID, cookie, nil)
 	body := ed.Body.String()
 	mustContain(t, body, "data-unsaved", "Lettre à France", "{meta: synchro couplets}", "Artiste trouvé sur wikipedia.",
 		"Le couplet 2 n&#39;avait pas d&#39;accords", "0,0042 $", `action="/nouvelle"`)
-	if len(e.s.cat.Songs()) != 0 {
+	if len(e.s.cat.Songs()) != 1 { // seulement la chanson déjà là
 		t.Error("chanson créée avant l'enregistrement")
 	}
 	if strings.Contains(body, iaKey) {

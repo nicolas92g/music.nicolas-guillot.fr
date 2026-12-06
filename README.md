@@ -5,6 +5,7 @@ Petit site web pour consulter des partitions de guitare (paroles + accords). Il 
 - Accords affichés au-dessus des paroles, y compris sur téléphone
 - Transposition par demi-tons dans le navigateur, avec le capo affiché à titre informatif
 - Accords affichés au choix en notation française (Do, Ré, Mi…) ou américaine (C, D, E…)
+- Taille de la partition réglable (A− / A+, de 60 % à 160 %, mémorisée), police plus compacte sur téléphone
 - Navigation par artiste et par style
 - Création, modification et suppression des partitions depuis le site, réservées à l'administrateur
 
@@ -104,6 +105,7 @@ La page « Créer avec l'IA » (menu de l'administrateur) tire une partition de 
 - les accords sont convertis en notation américaine (Rém → Dm) ;
 - s'ils ne sont écrits que sur le premier couplet, ils sont reportés sur les autres (à défaut, l'option de synchronisation des couplets est activée et l'éditeur les place à l'ouverture) ;
 - l'artiste, le style ou la tonalité absents sont cherchés sur internet, avec leurs sources ;
+- le style est choisi en priorité parmi ceux déjà utilisés sur le site (même orthographe) ;
 - les accords viennent uniquement des sources : les recherches ne servent jamais à en trouver d'autres, sauf si les sources n'en contiennent aucun ; les remarques le disent alors, avec la page reprise ;
 - la case « Déduire les accords de la mélodie » autorise l'harmonisation d'une portée sans accords (désactivée par défaut).
 

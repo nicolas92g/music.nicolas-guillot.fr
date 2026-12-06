@@ -37,6 +37,15 @@
         <button type="button" data-notation="us" aria-pressed="false">US</button>
       </span>
     </span>
+    <span class="label">Taille</span>
+    <span class="controls">
+      <span class="pair" role="group" aria-label="Taille de la partition">
+        <button type="button" data-size="-1" aria-label="Réduire la taille">A−</button>
+        <button type="button" data-size="1" aria-label="Agrandir la taille">A+</button>
+      </span>
+      <output class="size" aria-live="polite"></output>
+      <button type="button" class="reset" data-size="0">Réinitialiser</button>
+    </span>
   </div>
 </header>
 {{range .Blocks}}

@@ -3,14 +3,18 @@
 //   style.css) ;
 // - classe « sans-accords » si le visiteur a masqué les accords (song.js) :
 //   posée avant l'affichage, les accords n'apparaissent pas un instant ;
+// - taille de la partition choisie (song.js), appliquée de même ;
 // - menu « burger » de l'en-tête sur petit écran.
 document.documentElement.classList.add("js");
 try {
   if (localStorage.getItem("partitions.accords") === "masques") {
     document.documentElement.classList.add("sans-accords");
   }
+  // Taille de la partition choisie sur la page chanson (song.js).
+  const scale = Number(localStorage.getItem("partitions.taille"));
+  if (scale >= 0.5 && scale <= 2) document.documentElement.style.setProperty("--scale", String(scale));
 } catch {
-  /* stockage indisponible : accords affichés */
+  /* stockage indisponible : accords affichés, taille normale */
 }
 
 document.addEventListener("DOMContentLoaded", () => {

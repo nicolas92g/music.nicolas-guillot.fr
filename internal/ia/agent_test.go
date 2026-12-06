@@ -173,7 +173,7 @@ func TestAgentReponseEnTexte(t *testing.T) {
 func TestAgentPhotosPDFetOption(t *testing.T) {
 	f := newFakeRouter(t, call("rendre_partition", map[string]any{"chordpro": valide, "remarques": []string{}}, 0))
 	var steps []string
-	_, err := f.agent(nil).Run(context.Background(), Request{Melody: true, Sources: []Source{
+	_, err := f.agent(nil).Run(context.Background(), Request{Melody: true, Styles: []string{"Variété", " musique  médiévale "}, Sources: []Source{
 		{Name: "page1.jpg", MIME: "image/jpeg", Data: []byte{1, 2}},
 		{Name: "page2.jpg", MIME: "image/jpeg", Data: []byte{3}},
 		{Name: "doc.pdf", MIME: "application/pdf", Data: []byte("%PDF")},
@@ -187,6 +187,9 @@ func TestAgentPhotosPDFetOption(t *testing.T) {
 	i1, i2, i3 := strings.Index(s, "data:image/jpeg;base64,AQI="), strings.Index(s, "data:image/jpeg;base64,Aw=="), strings.Index(s, "data:application/pdf;base64,JVBERg==")
 	if i1 < 0 || i2 < i1 || i3 < i2 || !strings.Contains(s, "Il était une fois") || !strings.Contains(s, "Option activée") {
 		t.Errorf("sources mal transmises : %s", truncateRunes(s, 2000))
+	}
+	if !strings.Contains(s, "Styles déjà utilisés sur le site : « Variété », « musique médiévale ». Choisis le ou les styles en priorité dans cette liste") {
+		t.Errorf("styles du site absents de la demande : %s", truncateRunes(s, 1500))
 	}
 	if p := f.requests[0]["plugins"].([]any)[0].(map[string]any); p["id"] != "file-parser" {
 		t.Errorf("PDF sans file-parser : %v", f.requests[0]["plugins"])
@@ -280,7 +283,7 @@ func TestLirePageSansAdresse(t *testing.T) {
 // Les accords viennent des sources : la consigne interdit d'en chercher
 // d'autres, sauf quand les sources n'en ont aucun (signalé dans les remarques).
 func TestPromptChordSources(t *testing.T) {
-	for _, want := range []string{"ne cherche jamais d'autres accords", "Aucun accord dans les sources : accords repris de"} {
+	for _, want := range []string{"ne cherche jamais d'autres accords", "Aucun accord dans les sources : accords repris de", "choisis en priorité parmi eux"} {
 		if !strings.Contains(systemPrompt, want) {
 			t.Errorf("consigne sans %q", want)
 		}

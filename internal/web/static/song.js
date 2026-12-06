@@ -1,4 +1,5 @@
-// Page chanson : affichage des accords, transposition et choix de la notation.
+// Page chanson : affichage des accords, transposition, choix de la notation et
+// taille de la partition.
 // Sans JavaScript, la page reste lisible (accords affichés, en notation
 // américaine, telle que stockée) et le bloc de commandes reste masqué.
 //
@@ -10,6 +11,9 @@ const STORAGE_KEY = "partitions.notation";
 // Lu aussi par menu.js, qui applique le choix avant l'affichage.
 const CHORDS_KEY = "partitions.accords";
 const DEFAULT_NOTATION = "fr";
+// Taille de la partition (facteur), appliquée aussi par menu.js avant l'affichage.
+const SIZE_KEY = "partitions.taille";
+const SIZE_MIN = 0.6, SIZE_MAX = 1.6, SIZE_STEP = 0.1;
 
 // Le choix est mémorisé dans le navigateur ; si le stockage est indisponible
 // (navigation privée, par exemple), il est simplement conservé pour la page.
@@ -42,6 +46,26 @@ function setChordsHidden(hidden) {
   }
 }
 
+function loadSize() {
+  try {
+    const v = Number(localStorage.getItem(SIZE_KEY));
+    if (v >= SIZE_MIN && v <= SIZE_MAX) return v;
+  } catch {
+    /* stockage indisponible */
+  }
+  return 1;
+}
+
+function saveSize(value) {
+  document.documentElement.style.setProperty("--scale", String(value));
+  try {
+    if (value === 1) localStorage.removeItem(SIZE_KEY);
+    else localStorage.setItem(SIZE_KEY, String(value));
+  } catch {
+    /* stockage indisponible */
+  }
+}
+
 const panel = document.querySelector(".transpose");
 if (panel) {
   const chords = document.querySelectorAll("[data-chord]");
@@ -52,6 +76,9 @@ if (panel) {
   const chordsButtons = panel.querySelectorAll("button[data-chords]");
   let offset = 0;
   let notation = loadNotation();
+  let size = loadSize();
+  const sizeOut = panel.querySelector(".size");
+  const sizeButtons = panel.querySelectorAll("button[data-size]");
 
   const apply = () => {
     for (const el of chords) {
@@ -62,6 +89,11 @@ if (panel) {
     for (const b of notationButtons) b.setAttribute("aria-pressed", String(b.dataset.notation === notation));
     const hidden = document.documentElement.classList.contains("sans-accords");
     for (const b of chordsButtons) b.setAttribute("aria-pressed", String((b.dataset.chords === "off") === hidden));
+    sizeOut.textContent = `${Math.round(size * 100)} %`;
+    for (const b of sizeButtons) {
+      const n = Number(b.dataset.size);
+      b.disabled = (n < 0 && size <= SIZE_MIN) || (n > 0 && size >= SIZE_MAX) || (n === 0 && size === 1);
+    }
   };
 
   panel.addEventListener("click", (e) => {
@@ -69,6 +101,15 @@ if (panel) {
     if (step) {
       const n = Number(step.dataset.step);
       offset = n === 0 ? 0 : normalizeOffset(offset + n);
+      apply();
+      return;
+    }
+    const resize = e.target.closest("button[data-size]");
+    if (resize) {
+      const n = Number(resize.dataset.size);
+      // Arrondi au dixième : pas de dérive des additions successives.
+      size = n === 0 ? 1 : Math.min(SIZE_MAX, Math.max(SIZE_MIN, Math.round((size + n * SIZE_STEP) * 10) / 10));
+      saveSize(size);
       apply();
       return;
     }

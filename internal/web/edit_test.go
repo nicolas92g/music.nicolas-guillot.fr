@@ -514,3 +514,22 @@ func TestSuppression(t *testing.T) {
 		t.Error("la chanson restaurée doit réapparaître après redémarrage")
 	}
 }
+
+// TestEditeurStylesExistants vérifie que l'éditeur reçoit la liste des styles
+// déjà utilisés (sans le groupe « Sans style »), pour la liste déroulante.
+func TestEditeurStylesExistants(t *testing.T) {
+	e := newEditEnv(t, map[string]string{
+		"a.cho": "{title: A}\n{artist: Moi}\n{meta: style rock}\n{meta: style Chanson française}\n",
+		"b.cho": "{title: B}\n{artist: Moi}\n{meta: style folk}\n",
+		"c.cho": "{title: C}\n{artist: Moi}\n",
+	})
+	cookie, _ := e.login()
+	for _, path := range []string{"/moi/a/modifier", "/nouvelle"} {
+		body := e.do("GET", path, cookie, nil).Body.String()
+		mustContain(t, body, `<datalist id="styles-connus">`, `<option value="Chanson française">`,
+			`<option value="folk">`, `<option value="rock">`)
+		if strings.Contains(body, catalog.NoStyleName) {
+			t.Errorf("%s : le groupe « %s » ne doit pas être proposé", path, catalog.NoStyleName)
+		}
+	}
+}

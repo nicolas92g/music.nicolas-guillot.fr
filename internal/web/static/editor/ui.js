@@ -82,6 +82,8 @@ function init(form) {
   // Proposition de l'IA (data-unsaved) : rien n'existe encore sur le disque.
   const unsaved = "unsaved" in form.dataset;
 
+  // Styles déjà utilisés sur le site (liste fournie par la page).
+  const knownStyles = [...document.querySelectorAll("#styles-connus option")].map((o) => o.value);
   let notation = loadNotation();
   let tab = "visual";
   let mode = "chords";
@@ -222,15 +224,8 @@ function init(form) {
     title.classList.toggle("ve-invalid", m.title === "");
     const artist = h("input", { value: m.artist, autocomplete: "off",
       oninput: () => { m.artist = artist.value.trim(); updateDirty(); } });
-    const styles = h("input", { value: m.styles.join(", "), autocomplete: "off",
-      oninput: () => {
-        const out = [];
-        for (const s of styles.value.split(",").map((x) => x.trim()).filter(Boolean)) {
-          if (!out.some((o) => o.toLowerCase() === s.toLowerCase())) out.push(s);
-        }
-        m.styles = out;
-        updateDirty();
-      } });
+    const styles = h("div", { class: "ve-styles" });
+    renderStyles(styles);
     const capo = h("input", { type: "number", min: "0", max: "24", inputMode: "numeric", value: m.capo > 0 ? String(m.capo) : "",
       oninput: () => { const n = Number.parseInt(capo.value, 10); m.capo = n > 0 ? n : 0; updateDirty(); } });
     const key = h("input", { value: m.key ? translateKey(m.key, notation) : "", autocomplete: "off", placeholder: "Sol, Mim, G, Em…",
@@ -249,7 +244,7 @@ function init(form) {
       h("legend", {}, "Chanson"),
       field("Titre", title),
       field("Artiste", artist),
-      field("Styles", styles, "séparés par des virgules"),
+      h("div", { class: "ve-field" }, h("span", { id: "ve-styles-label" }, "Styles"), styles),
       h("div", { class: "ve-pair" }, field("Capo", capo), field("Tonalité", key)),
       h("label", { class: "ve-check" }, fav, " Favori"),
     );
@@ -263,6 +258,49 @@ function init(form) {
       h("label", { class: "ve-check" }, versesBox, " Synchroniser les accords des couplets",
         h("small", {}, "les accords du couplet 1 sont reportés sur les autres, syllabe par syllabe")),
     );
+  }
+
+  /**
+   * Styles de la chanson : une étiquette par style (× pour le retirer) et une
+   * liste déroulante des styles déjà utilisés sur le site, avec « Nouveau
+   * style… » pour en saisir un autre.
+   */
+  function renderStyles(box, typing = false) {
+    const m = model.meta;
+    const has = (s) => m.styles.some((o) => o.toLowerCase() === s.toLowerCase());
+    const add = (list) => {
+      for (const s of list.map((x) => x.trim()).filter(Boolean)) if (!has(s)) m.styles.push(s);
+      updateDirty();
+    };
+    const chips = m.styles.map((s, i) => h("span", { class: "ve-style" }, s,
+      h("button", { class: "ve-style-del", title: `Retirer « ${s} »`, "aria-label": `Retirer le style ${s}`,
+        onclick: () => { m.styles.splice(i, 1); updateDirty(); renderStyles(box); box.querySelector("select")?.focus(); } }, "×")));
+
+    if (typing) {
+      const input = h("input", { autocomplete: "off", placeholder: "Nom du style", "aria-label": "Nouveau style",
+        onkeydown: (e) => {
+          if (e.key === "Enter") { e.preventDefault(); ok(); }
+          else if (e.key === "Escape") { e.preventDefault(); renderStyles(box); }
+        } });
+      const ok = () => { add(input.value.split(",")); renderStyles(box); box.querySelector("select")?.focus(); };
+      box.replaceChildren(...chips, h("span", { class: "ve-style-new" }, input,
+        h("button", { onclick: ok }, "Ajouter"),
+        h("button", { onclick: () => renderStyles(box) }, "Annuler")));
+      input.focus();
+      return;
+    }
+    const NEW = "\u0000nouveau";
+    const select = h("select", { "aria-labelledby": "ve-styles-label",
+      onchange: () => {
+        if (select.value === NEW) { renderStyles(box, true); return; }
+        if (select.value !== "") add([select.value]);
+        renderStyles(box);
+        box.querySelector("select")?.focus();
+      } },
+      h("option", { value: "" }, m.styles.length > 0 ? "Ajouter un style…" : "Choisir un style…"),
+      knownStyles.filter((s) => !has(s)).map((s) => h("option", { value: s }, s)),
+      h("option", { value: NEW }, "Nouveau style…"));
+    box.replaceChildren(...chips, select);
   }
 
   function toggleChorusSync(box) {

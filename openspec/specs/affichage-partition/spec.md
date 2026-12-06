@@ -82,6 +82,17 @@ Lorsqu'une chanson déclare une tonalité, le système SHALL l'afficher en tête
 - **WHEN** une chanson déclare `{key: A}` et le lecteur a choisi la notation française
 - **THEN** la page affiche la tonalité La
 
+### Requirement: Taille de la partition
+Sur téléphone, la partition SHALL s'afficher avec une police plus petite que sur grand écran, pour limiter le défilement. Le lecteur SHALL pouvoir réduire ou agrandir la partition (paroles, accords, grilles) par paliers de 10 %, de 60 % à 160 %, et revenir à 100 %. Le choix MUST être mémorisé dans le navigateur et appliqué à toutes les chansons dès l'affichage.
+
+#### Scenario: Taille réduite mémorisée
+- **WHEN** le lecteur réduit la partition à 80 % puis ouvre une autre chanson
+- **THEN** cette chanson s'affiche aussi à 80 %
+
+#### Scenario: Limites
+- **WHEN** la partition est à 160 %
+- **THEN** le bouton d'agrandissement est inactif
+
 ### Requirement: Anciennes adresses
 Une ancienne adresse `/chanson/<titre>` SHALL rediriger de façon permanente (301) vers `/<artiste>/<titre>` lorsqu'une seule chanson porte ce nom de fichier. Si aucune chanson ne le porte, ou si plusieurs le portent, le serveur MUST répondre 404.
 

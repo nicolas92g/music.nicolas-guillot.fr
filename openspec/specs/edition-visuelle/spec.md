@@ -66,11 +66,15 @@ L'administrateur SHALL pouvoir ajouter un couplet, un refrain ou un pont, suppri
 - **THEN** l'ordre est le même dans l'aperçu et dans le fichier enregistré
 
 ### Requirement: Formulaire des métadonnées
-L'éditeur visuel SHALL présenter le titre, l'artiste, les styles, le capo et la tonalité dans des champs de formulaire. Le titre MUST être obligatoire. Plusieurs styles MUST pouvoir être saisis.
+L'éditeur visuel SHALL présenter le titre, l'artiste, les styles, le capo et la tonalité dans des champs de formulaire. Le titre MUST être obligatoire. Plusieurs styles MUST pouvoir être saisis : chaque style choisi est une étiquette qu'on peut retirer, et une liste déroulante SHALL proposer les styles déjà utilisés sur le site (sauf ceux déjà choisis), ainsi qu'un choix « Nouveau style… » pour en saisir un autre. Un même style MUST NOT être ajouté deux fois (casse ignorée).
 
 #### Scenario: Nouveau style
 - **WHEN** l'administrateur ajoute le style « folk » à une chanson qui a déjà « rock »
 - **THEN** le fichier enregistré contient `{meta: style rock}` et `{meta: style folk}`
+
+#### Scenario: Style existant proposé
+- **WHEN** des chansons du site ont les styles « folk » et « rock », et que l'administrateur ouvre une chanson qui a déjà « rock »
+- **THEN** la liste déroulante des styles propose « folk » et « Nouveau style… », mais pas « rock »
 
 ### Requirement: Éditer les grilles
 L'éditeur visuel SHALL permettre de modifier une grille d'accords : ajouter ou supprimer une ligne ou une mesure, modifier les temps d'une mesure (accords et prolongations « . ») et l'annotation d'une ligne (par exemple « x2 »).

@@ -367,7 +367,11 @@ func TestBoutonAccords(t *testing.T) {
 		`<button type="button" data-chords="on" aria-pressed="true">Afficher</button>`,
 		`<button type="button" data-chords="off" aria-pressed="false">Masquer</button>`,
 		`<span class="label with-chords">Transposer</span>`,
-		`<span class="label with-chords">Notation</span>`)
+		`<span class="label with-chords">Notation</span>`,
+		// Taille : réglable même accords masqués (pas de classe with-chords).
+		`<span class="label">Taille</span>`,
+		`<button type="button" data-size="-1" aria-label="Réduire la taille">A−</button>`,
+		`<button type="button" data-size="1" aria-label="Agrandir la taille">A+</button>`)
 	if n := strings.Count(body, "chords-only"); n != 1 {
 		t.Errorf("une seule ligne d'accords seuls attendue, %d trouvées", n)
 	}

@@ -179,6 +179,7 @@ func (s *Server) handleIACreate(w http.ResponseWriter, r *http.Request) {
 		Instruction: strings.TrimSpace(r.PostFormValue("consigne")),
 		Melody:      r.PostFormValue("melodie") == "1",
 		Model:       strings.TrimSpace(r.PostFormValue("modele")),
+		Styles:      s.styleNames(),
 	}
 	if req.Model == "" {
 		req.Model = s.iaModels.Default()

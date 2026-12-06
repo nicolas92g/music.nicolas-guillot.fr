@@ -13,6 +13,7 @@
   --invalid-bg: #fbd5d9;
   --lyric-size: 1.05rem;
   --row: 1.4;             /* hauteur d'une rangée accord ou paroles */
+  --scale: 1;             /* taille choisie sur la page chanson (menu.js) */
   color-scheme: light dark;
 }
 
@@ -187,6 +188,8 @@ ul.groups .n { margin-left: .35rem; }
 .transpose .reset { font-size: .85rem; }
 .transpose button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .transpose .offset { min-width: 2.5rem; text-align: center; font-weight: 600; color: var(--accent); }
+.transpose .size { min-width: 3.5rem; text-align: center; font-variant-numeric: tabular-nums; color: var(--muted); }
+.transpose button:disabled { opacity: .4; cursor: default; border-color: var(--line); }
 
 /* Accords masqués (bouton « Accords », choix mémorisé) : paroles seules, sans
    grilles ni réglages de transposition et de notation. Vaut aussi à
@@ -215,7 +218,7 @@ html.sans-accords .transpose .with-chords { display: none; }
    segments sont alignés par le haut, donc toutes les paroles d'une ligne
    tombent sur la même rangée. */
 
-.line { font-size: var(--lyric-size); margin: 0 0 .15rem; }
+.line { font-size: calc(var(--lyric-size) * var(--scale)); margin: 0 0 .15rem; }
 .w { white-space: nowrap; }
 .seg { display: inline-flex; flex-direction: column; vertical-align: top; }
 .ch, .ly { display: block; line-height: var(--row); min-height: calc(var(--row) * 1em); white-space: pre; }
@@ -225,6 +228,7 @@ html.sans-accords .transpose .with-chords { display: none; }
 
 /* --- Grilles ---------------------------------------------------------------- */
 
+.block.grid, .song .comment { font-size: calc(1rem * var(--scale)); }
 .grid-row { display: flex; flex-wrap: wrap; align-items: center; margin: 0 0 .25rem; }
 .measure {
   display: inline-flex; min-width: 7.5rem; padding: .2rem .5rem;
@@ -234,6 +238,16 @@ html.sans-accords .transpose .with-chords { display: none; }
 .beat { flex: 1 0 auto; min-width: 1.6rem; padding-right: .35em; font-weight: 700; color: var(--accent); }
 .beat.hold { color: var(--muted); font-weight: 400; }
 .grid-note { margin-left: .6rem; color: var(--muted); font-style: italic; }
+
+/* Téléphone : partition plus compacte, pour moins défiler. */
+@media (max-width: 40rem) {
+  :root { --lyric-size: .9rem; --row: 1.3; }
+  .song h1 { font-size: 1.35rem; }
+  .block { margin-bottom: 1rem; }
+  .block.chorus { padding: .45rem .65rem; }
+  .block.bridge { padding-left: .65rem; }
+  .gap { height: .5rem; }
+}
 
 @media print {
   header.site, .transpose, .admin-links, .star-form, .star { display: none; }
@@ -270,6 +284,13 @@ html.sans-accords .transpose .with-chords { display: none; }
 .ve-field small, .ve-check small { color: var(--muted); font-size: .8rem; }
 .ve-check small { display: block; margin-left: 1.6rem; }
 .ve-pair { display: flex; gap: .75rem; }
+.ve-styles { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.ve-style { display: inline-flex; align-items: center; gap: .15rem; padding: 0 0 0 .6rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--chorus-bg); }
+.ve .ve-style button.ve-style-del { min-height: 2rem; min-width: 2rem; padding: 0; border: 0; border-radius: 1rem; background: none; color: var(--muted); font-size: 1.1rem; line-height: 1; }
+.ve .ve-style button.ve-style-del:hover { color: var(--accent); }
+.ve-styles select { flex: 1 1 10rem; max-width: 100%; }
+.ve-style-new { display: flex; flex: 1 1 100%; gap: .35rem; min-width: 0; }
+.ve-style-new input { flex: 1 1 6rem; width: 0; }
 .ve-pair .ve-field { flex: 1; }
 .ve input:not([type=checkbox]), .ve select, .ve-bar input {
   font: inherit; min-width: 0; padding: .35rem .5rem; border: 1px solid var(--line); border-radius: .3rem;
