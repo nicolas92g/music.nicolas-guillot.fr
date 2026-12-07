@@ -283,3 +283,73 @@ func TestArret(t *testing.T) {
 	}
 	h.Shutdown() // deux fois sans erreur
 }
+
+func lastPilot(s *Stream) (string, bool) {
+	select {
+	case p := <-s.Pilot:
+		return p, true
+	default:
+		return "", false
+	}
+}
+
+func TestChansonDuPilote(t *testing.T) {
+	h, c := newHub(t)
+	code, admin, _ := h.Open(Follower)
+	p1 := mustJoin(t, h, code, Pilot)
+	p2 := mustJoin(t, h, code, Pilot)
+
+	// Le suiveur est hors chanson (accueil) : flux sans chanson, sans présence.
+	sa, err := h.Subscribe(admin, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := lastPilot(sa); !ok || got != "" {
+		t.Errorf("aucun pilote : %q %v", got, ok)
+	}
+	if n := lastPresence(sa); n != -1 {
+		t.Errorf("présence hors chanson : %d", n)
+	}
+
+	// Un pilote ouvre une chanson : annoncée au suiveur.
+	c.Add(time.Second)
+	s1, _ := h.Subscribe(p1, "a/vent")
+	if got, _ := lastPilot(sa); got != "a/vent" {
+		t.Errorf("chanson du pilote : %q", got)
+	}
+	if got, _ := lastPilot(s1); got != "a/vent" {
+		t.Errorf("le pilote reçoit aussi l'annonce : %q", got)
+	}
+	// Un second pilote arrive ailleurs : il est le plus récent.
+	c.Add(time.Second)
+	s2, _ := h.Subscribe(p2, "a/autre")
+	if got, _ := lastPilot(sa); got != "a/autre" || h.PilotSong() != "a/autre" {
+		t.Errorf("pilote le plus récent : %q", got)
+	}
+	// Le premier fait défiler : il mène.
+	h.Publish(p1, pos("a/vent", 1))
+	if got, _ := lastPilot(sa); got != "a/vent" {
+		t.Errorf("pilote qui a défilé en dernier : %q", got)
+	}
+	// Pas de nouvelle annonce tant que rien ne change.
+	h.Publish(p1, pos("a/vent", 2))
+	if got, ok := lastPilot(sa); ok {
+		t.Errorf("annonce inutile : %q", got)
+	}
+	// Il change de chanson : le suiveur l'apprend.
+	h.Subscribe(p1, "a/troisieme")
+	if got, _ := lastPilot(sa); got != "a/troisieme" {
+		t.Errorf("après changement de chanson : %q", got)
+	}
+	// Il devient suiveur : l'autre pilote reprend la main.
+	h.SetRole(p1, Follower)
+	if got, _ := lastPilot(sa); got != "a/autre" {
+		t.Errorf("après changement de rôle : %q", got)
+	}
+	// Plus aucun pilote sur une chanson.
+	h.Unsubscribe(s2)
+	if got, ok := lastPilot(sa); !ok || got != "" {
+		t.Errorf("plus de pilote : %q %v", got, ok)
+	}
+	_ = s1
+}

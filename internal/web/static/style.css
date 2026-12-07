@@ -525,3 +525,10 @@ body[data-seance] main { padding-bottom: 5rem; }
 @media print {
   .seance-dock, .seance-panel { display: none; }
 }
+.seance-join-pilot[hidden] { display: none; }
+.seance-join-pilot {
+  pointer-events: auto; display: inline-flex; align-items: center; min-height: 2.5rem; padding: .35rem 1rem;
+  border-radius: 2rem; background: var(--accent); color: #fff; font-weight: 600; max-width: 100%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, .2);
+}
+.seance-join-pilot:hover { text-decoration: none; filter: brightness(1.1); }

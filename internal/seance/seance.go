@@ -78,12 +78,14 @@ type Hub struct {
 }
 
 type room struct {
-	code     string
-	opened   time.Time
-	active   time.Time // dernière activité (position, connexion, déconnexion)
-	members  map[string]*member
-	last     map[string]Position // dernière position par chanson
-	lastSong string              // chanson de la dernière position
+	code      string
+	opened    time.Time
+	active    time.Time // dernière activité (position, connexion, déconnexion)
+	members   map[string]*member
+	last      map[string]Position // dernière position par chanson
+	lastSong  string              // chanson de la dernière position
+	lead      *member             // pilote qui a transmis la dernière position
+	pilotSong string              // chanson du pilote, telle qu'annoncée aux flux
 }
 
 type member struct {
@@ -91,18 +93,21 @@ type member struct {
 	role   Role
 	admin  bool
 	stream *Stream
+	since  time.Time // ouverture du flux courant
 	// seau à jetons : débit des positions
 	bucket float64
 	filled time.Time
 }
 
-// Stream est le flux d'événements d'un participant sur une chanson. Les
+// Stream est le flux d'événements d'un participant sur une chanson (ou sur
+// une autre page du site : Song vide, sans positions ni présence). Les
 // canaux ont une place : le plus récent remplace celui qui n'a pas été lu,
 // un téléphone lent ne retient donc jamais les autres.
 type Stream struct {
 	Song      string
 	Positions chan Position // positions à appliquer
 	Presence  chan int      // participants présents sur la chanson
+	Pilot     chan string   // chanson du pilote (vide : aucun pilote sur une chanson)
 	End       chan string   // EndClosed ou EndReplaced : le flux est terminé
 	m         *member
 }
@@ -358,6 +363,7 @@ func (h *Hub) SetRole(token string, role Role) error {
 	if role.Valid() {
 		m.role = role
 	}
+	h.pilotChangedLocked(h.room)
 	return nil
 }
 
@@ -378,9 +384,8 @@ func (h *Hub) Leave(token string) {
 	}
 	delete(r.members, token)
 	r.active = h.opts.Now()
-	if song != "" {
-		h.presenceLocked(r, song)
-	}
+	h.presenceLocked(r, song)
+	h.pilotChangedLocked(r)
 }
 
 // Song renvoie la chanson de la séance : celle ouverte par l'administrateur,
@@ -415,16 +420,19 @@ func (h *Hub) Subscribe(token, song string) (*Stream, error) {
 		old = m.stream.Song
 		offer(m.stream.End, EndReplaced)
 	}
-	s := &Stream{Song: song, Positions: make(chan Position, 1), Presence: make(chan int, 1), End: make(chan string, 1), m: m}
-	m.stream = s
-	r.active = h.opts.Now()
-	if p, ok := r.last[song]; ok {
+	s := &Stream{Song: song, Positions: make(chan Position, 1), Presence: make(chan int, 1),
+		Pilot: make(chan string, 1), End: make(chan string, 1), m: m}
+	m.stream, m.since = s, h.opts.Now()
+	r.active = m.since
+	if p, ok := r.last[song]; ok && song != "" {
 		offer(s.Positions, p)
 	}
-	if old != "" && old != song {
+	if old != song {
 		h.presenceLocked(r, old)
 	}
 	h.presenceLocked(r, song)
+	h.pilotChangedLocked(r)
+	offer(s.Pilot, r.pilotSong)
 	return s, nil
 }
 
@@ -439,10 +447,14 @@ func (h *Hub) Unsubscribe(s *Stream) {
 	s.m.stream = nil
 	r.active = h.opts.Now()
 	h.presenceLocked(r, s.Song)
+	h.pilotChangedLocked(r)
 }
 
 // presenceLocked envoie à chaque flux de la chanson le nombre de présents.
 func (h *Hub) presenceLocked(r *room, song string) {
+	if song == "" {
+		return
+	}
 	var streams []*Stream
 	for _, m := range r.members {
 		if m.stream != nil && m.stream.Song == song {
@@ -483,5 +495,57 @@ func (h *Hub) Publish(token string, p Position) error {
 			offer(o.stream.Positions, p)
 		}
 	}
+	if r.lead != m {
+		r.lead = m
+		h.pilotChangedLocked(r)
+	}
 	return nil
+}
+
+// PilotSong renvoie la chanson du pilote : celle du pilote qui a transmis
+// la dernière position, s'il a encore une chanson ouverte ; sinon celle du
+// pilote arrivé le plus récemment sur une chanson ; sinon "".
+func (h *Hub) PilotSong() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	r := h.currentLocked()
+	if r == nil {
+		return ""
+	}
+	return h.pilotSongLocked(r)
+}
+
+func (h *Hub) pilotSongLocked(r *room) string {
+	onSong := func(m *member) bool { return m.role == Pilot && m.stream != nil && m.stream.Song != "" }
+	if l := r.lead; l != nil && r.members[l.token] == l && onSong(l) {
+		return l.stream.Song
+	}
+	var best *member
+	for _, m := range r.members {
+		if onSong(m) && (best == nil || m.since.After(best.since)) {
+			best = m
+		}
+	}
+	if best == nil {
+		return ""
+	}
+	return best.stream.Song
+}
+
+// pilotChangedLocked annonce à tous les flux la chanson du pilote quand elle
+// change.
+func (h *Hub) pilotChangedLocked(r *room) {
+	if r == nil {
+		return
+	}
+	song := h.pilotSongLocked(r)
+	if song == r.pilotSong {
+		return
+	}
+	r.pilotSong = song
+	for _, m := range r.members {
+		if m.stream != nil {
+			offer(m.stream.Pilot, song)
+		}
+	}
 }

@@ -37,6 +37,9 @@
 {{- if .Admin}}
 <script type="module" src="{{asset "favorite.js"}}"></script>
 {{- end}}
+{{- if .Seance}}
+<script type="module" src="{{asset "seance.js"}}"></script>
+{{- end}}
 </body>
 </html>
 {{end}}

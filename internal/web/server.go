@@ -183,7 +183,7 @@ type Layout struct {
 	IA          bool   // création par IA disponible (administrateur, clé configurée)
 	Path        string // page courante, pour revenir après connexion
 	// Seance : participant d'une séance de défilement partagé (pages de
-	// chanson seulement) ; nil sinon.
+	// lecture seulement, voir seancePages) ; nil sinon.
 	Seance *seanceMember
 }
 
@@ -234,6 +234,12 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 		// Une page d'administrateur contient le jeton : jamais en cache.
 		w.Header().Set("Cache-Control", "no-store")
 	}
+	// Pages de lecture d'un participant de séance : pastille de séance.
+	if seancePages[page] {
+		if l.Seance = s.seanceMember(r); l.Seance != nil {
+			w.Header().Set("Cache-Control", "no-store") // propre à ce participant
+		}
+	}
 	var buf bytes.Buffer
 	if err := s.pages[page].ExecuteTemplate(&buf, "base", data); err != nil {
 		s.log.Error("rendu de page", "page", page, "erreur", err)
@@ -265,10 +271,6 @@ func (s *Server) handleSong(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	view := newSongView(song)
-	if view.Seance = s.seanceMember(r); view.Seance != nil {
-		// Page propre à ce participant : jamais en cache.
-		w.Header().Set("Cache-Control", "no-store")
-	}
 	s.render(w, r, http.StatusOK, "song.html", &view)
 }
 

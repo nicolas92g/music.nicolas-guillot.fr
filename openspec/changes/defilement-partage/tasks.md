@@ -95,6 +95,12 @@
   - choix du rôle, inverse de celui de l'administrateur par défaut ;
   - messages d'erreur (lien périmé, séance complète, trop d'essais).
 
+## 5 bis. Rejoindre le pilote
+
+- [x] 5.7 `Hub` : chanson du pilote (dernier pilote à avoir défilé s'il a une chanson ouverte, sinon pilote arrivé le plus récemment), annoncée à tous les flux quand elle change ; flux sans chanson pour les pages hors chanson. Tests : changement de chanson, de rôle, départ du pilote, pas d'annonce inutile
+- [x] 5.8 Flux : événement `pilote` `{chanson, titre}` ; `chanson` vide accepté. Pastille et `seance.js` sur l'accueil, les listes et les chansons, pas sur les pages d'édition. Tests Go
+- [x] 5.9 Client : bouton « Rejoindre le pilote · titre » pour un suiveur hors de la chanson du pilote, mis à jour en direct ; Wake Lock seulement sur une chanson. Essai de bout en bout : autre chanson, accueil, lien suivi, pilote reparti
+
 ## 6. Documentation
 
 - [x] 6.1 README :

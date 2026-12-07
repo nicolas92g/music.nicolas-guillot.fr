@@ -1,5 +1,5 @@
 {{define "content"}}
-<article class="song">
+<article class="song" data-chanson="{{.Song.ID}}">
 <header class="song-head">
   <div class="title-row"><h1>{{.Song.Title}}</h1>{{template "star" (.Star .Song false)}}</div>
   <p class="meta">
@@ -81,7 +81,4 @@
 {{end}}
 </article>
 <script type="module" src="{{asset "song.js"}}"></script>
-{{- if .Seance}}
-<script type="module" src="{{asset "seance.js"}}"></script>
-{{- end}}
 {{end}}

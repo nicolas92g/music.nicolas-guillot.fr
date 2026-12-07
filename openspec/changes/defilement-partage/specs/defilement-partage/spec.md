@@ -108,7 +108,7 @@ Le résultat MUST être juste quels que soient la largeur d'écran, la taille de
 - **THEN** l'écran du suiveur se place sur la ligne de paroles qui suit
 
 ### Requirement: Indicateur de séance
-Sur une page de chanson, un participant SHALL voir un indicateur discret de la séance. Il donne son rôle et le nombre de participants présents sur la même chanson, et permet de changer de rôle et de quitter la séance.
+Sur les pages de lecture (accueil, listes, chansons), un participant SHALL voir un indicateur discret de la séance : son rôle et, sur une chanson, le nombre de présents sur celle-ci. Il permet de changer de rôle et de quitter la séance. Les pages d'édition ne l'affichent pas.
 
 Quand la séance est terminée ou expirée, l'indicateur MUST disparaître sans rechargement, et le participant est sorti de la séance. Un visiteur hors séance ne voit rien.
 
@@ -119,6 +119,23 @@ Quand la séance est terminée ou expirée, l'indicateur MUST disparaître sans 
 #### Scenario: Quitter
 - **WHEN** un participant touche « Quitter la séance »
 - **THEN** il n'est plus participant et son écran ne suit plus personne
+
+### Requirement: Rejoindre le pilote
+Un suiveur qui n'est pas sur la chanson du pilote SHALL voir un bouton « Rejoindre le pilote », avec le titre de cette chanson, qui l'y conduit à la position en cours. Le bouton MUST suivre les changements de chanson du pilote sans rechargement.
+
+La chanson du pilote est celle du dernier pilote qui a fait défiler, s'il a encore une chanson ouverte ; sinon celle du pilote arrivé le plus récemment sur une chanson.
+
+#### Scenario: Suiveur sur une autre chanson
+- **WHEN** le pilote est sur « Le vent du nord » et le suiveur sur une autre chanson
+- **THEN** le suiveur voit « Rejoindre le pilote · Le vent du nord » et, en le touchant, arrive sur cette chanson à la position du pilote
+
+#### Scenario: Le pilote change de chanson
+- **WHEN** le suiveur est sur l'accueil et le pilote ouvre une autre chanson
+- **THEN** le bouton du suiveur indique la nouvelle chanson, sans recharger la page
+
+#### Scenario: Déjà sur la chanson du pilote
+- **WHEN** le suiveur est sur la même chanson que le pilote, ou qu'aucun pilote n'a de chanson ouverte
+- **THEN** aucun bouton « Rejoindre le pilote » n'est affiché
 
 ### Requirement: Pause du suivi
 Un suiveur qui fait lui-même défiler son écran SHALL mettre le suivi en pause. Un bouton « Reprendre le suivi » le replace alors à la position en cours et relance le suivi.

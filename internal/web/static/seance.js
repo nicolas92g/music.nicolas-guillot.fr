@@ -1,8 +1,10 @@
-// Séance de défilement partagé, sur une page de chanson (chargé seulement
-// pour un participant : <body data-seance="pilote|suiveur">).
+// Séance de défilement partagé, sur les pages de lecture du site (chargé
+// seulement pour un participant : <body data-seance="pilote|suiveur">).
 //
 // - Flux d'événements (EventSource) de la chanson ouverte : positions des
-//   pilotes, nombre de présents, fin de séance.
+//   pilotes, nombre de présents, chanson du pilote, fin de séance. Hors
+//   chanson (accueil, listes), seulement la chanson du pilote et la fin.
+// - Suiveur qui n'est pas sur la chanson du pilote : « Rejoindre le pilote ».
 // - Pilote : son défilement est envoyé (au plus toutes les 100 ms) ; il suit
 //   aussi les autres pilotes, sauf pendant qu'il fait lui-même défiler.
 // - Suiveur : son écran suit ; s'il fait défiler lui-même, le suivi se met en
@@ -13,7 +15,8 @@ import { readPosition, targetScroll } from "./seance-ancre.js";
 
 const body = document.body;
 const isAdmin = "seanceAdmin" in body.dataset;
-const song = decodeURIComponent(location.pathname.replace(/^\/+|\/+$/g, ""));
+// Identifiant de la chanson ouverte (« artiste/titre »), vide hors chanson.
+const song = document.querySelector("article.song[data-chanson]")?.dataset.chanson || "";
 const anchors = [...document.querySelectorAll("[data-r]")];
 
 const SEND_EVERY = 100; // ms entre deux envois d'un pilote
@@ -24,6 +27,7 @@ let role = body.dataset.seance;
 let source = null;
 let ended = false;
 let present = 0;
+let pilot = { chanson: "" }; // chanson du pilote : { chanson, titre }
 let latest = null; // dernière position reçue
 let paused = false;
 let applying = false;
@@ -96,7 +100,7 @@ window.addEventListener("scroll", () => {
     settleTimer = setTimeout(settled, SETTLE);
     return;
   }
-  if (ended || source === null) return;
+  if (ended || source === null || !song) return;
   if (Date.now() - lastGesture > GESTURE_GRACE) {
     // Sans geste : le navigateur a corrigé la position après un changement de
     // mise en page (accords masqués, taille, transposition) ; pas un défilement.
@@ -127,7 +131,7 @@ function scheduleSend() {
 }
 
 async function sendPosition(force = false) {
-  if (ended || role !== "pilote") return;
+  if (ended || role !== "pilote" || !song) return;
   const p = readPosition(measure(), window.scrollY);
   if (p === null) return;
   const payload = JSON.stringify({ chanson: song, ligne: p.ligne, part: Math.round(p.part * 10000) / 10000 });
@@ -155,6 +159,10 @@ function connect() {
     // Quelqu'un arrive sur la chanson : un pilote lui donne sa position.
     if (role === "pilote" && n > present && present > 0) sendPosition(true);
     present = n;
+    render();
+  });
+  source.addEventListener("pilote", (e) => {
+    try { pilot = JSON.parse(e.data); } catch { pilot = { chanson: "" }; }
     render();
   });
   source.addEventListener("fin", (e) => {
@@ -187,7 +195,8 @@ function end() {
 // --- Écran allumé ------------------------------------------------------------------
 
 async function wake() {
-  if (wakeUnsupported || ended || lock || document.visibilityState !== "visible") return;
+  // Écran allumé seulement sur une chanson : c'est là qu'on joue.
+  if (!song || wakeUnsupported || ended || lock || document.visibilityState !== "visible") return;
   try {
     lock = await navigator.wakeLock.request("screen");
     lock.addEventListener("release", () => { lock = null; });
@@ -223,6 +232,7 @@ function el(tag, props = {}, ...kids) {
 
 const pill = el("button", { type: "button", class: "seance-pill", "aria-expanded": "false", "aria-controls": "seance-panel" });
 const resume = el("button", { type: "button", class: "seance-resume", onclick: () => setPaused(false) }, "Reprendre le suivi");
+const joinPilot = el("a", { class: "seance-join-pilot" });
 const panel = el("div", { class: "seance-panel", id: "seance-panel", role: "dialog", "aria-label": "Séance de défilement partagé" });
 pill.addEventListener("click", () => {
   const open = panel.hidden;
@@ -259,10 +269,18 @@ async function leave() {
 function render() {
   if (ended) return;
   const where = source === null ? "suivie dans un autre onglet"
-    : present > 1 ? `${present} sur cette chanson` : "seul sur cette chanson";
+    : !song ? "aucune chanson ouverte"
+      : present > 1 ? `${present} sur cette chanson` : "seul sur cette chanson";
   pill.textContent = `⇅ ${role === "pilote" ? "Pilote" : "Suiveur"} · ${where}`;
   pill.classList.toggle("active", source !== null && present > 1);
   resume.hidden = !(role === "suiveur" && paused);
+  // Suiveur ailleurs que sur la chanson du pilote : lien pour l'y rejoindre.
+  const away = role === "suiveur" && source !== null && pilot.chanson && pilot.chanson !== song;
+  joinPilot.hidden = !away;
+  if (away) {
+    joinPilot.href = "/" + pilot.chanson;
+    joinPilot.textContent = `Rejoindre le pilote · ${pilot.titre || pilot.chanson}`;
+  }
 
   const roles = el("div", { class: "seance-roles", role: "group", "aria-label": "Rôle" },
     ...["pilote", "suiveur"].map((r) => el("button", {
@@ -279,7 +297,7 @@ function render() {
   panel.replaceChildren(...kids);
 }
 
-const dock = el("div", { class: "seance-dock" }, resume, pill);
+const dock = el("div", { class: "seance-dock" }, joinPilot, resume, pill);
 document.body.append(panel, dock);
 connect();
 render();

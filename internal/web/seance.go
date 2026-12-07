@@ -56,6 +56,10 @@ func (s *Server) Shutdown() {
 	}
 }
 
+// seancePages : pages où un participant voit la pastille de séance (pas les
+// pages d'édition, dont la barre d'outils occupe le bas de l'écran).
+var seancePages = map[string]bool{"songs.html": true, "song.html": true, "groups.html": true, "group.html": true, "notfound.html": true}
+
 // --- Cookie de participant -----------------------------------------------------
 
 func setSeanceCookie(w http.ResponseWriter, token string, expires time.Time) {
@@ -321,12 +325,25 @@ func (s *Server) handleSeanceLeave(w http.ResponseWriter, r *http.Request) {
 
 // --- Flux d'événements ---------------------------------------------------------
 
+// pilotEvent décrit la chanson du pilote : {"chanson": id, "titre": titre},
+// ou {"chanson": ""} quand aucun pilote n'a de chanson ouverte.
+func (s *Server) pilotEvent(id string) string {
+	ev := map[string]string{"chanson": ""}
+	if song, ok := s.cat.Song(id); ok {
+		ev["chanson"], ev["titre"] = id, song.Title
+	}
+	b, _ := json.Marshal(ev)
+	return string(b)
+}
+
 // handleSeanceStream envoie au participant, pour la chanson qu'il a ouverte,
 // les événements « position », « presence » et « fin ». Le flux reste ouvert
 // longtemps : la limite d'écriture du serveur est levée pour lui seul.
 func (s *Server) handleSeanceStream(w http.ResponseWriter, r *http.Request) {
+	// chanson vide : page du site hors chanson (accueil, listes), qui ne
+	// reçoit que la chanson du pilote et la fin de séance.
 	id := r.URL.Query().Get("chanson")
-	if _, ok := s.cat.Song(id); !ok {
+	if _, ok := s.cat.Song(id); !ok && id != "" {
 		http.Error(w, "Chanson introuvable.", http.StatusNotFound)
 		return
 	}
@@ -375,6 +392,10 @@ func (s *Server) handleSeanceStream(w http.ResponseWriter, r *http.Request) {
 			}
 		case n := <-st.Presence:
 			if !send("presence", fmt.Sprint(n)) {
+				return
+			}
+		case song := <-st.Pilot:
+			if !send("pilote", s.pilotEvent(song)) {
 				return
 			}
 		case why := <-st.End:

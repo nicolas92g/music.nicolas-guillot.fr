@@ -228,6 +228,9 @@ type sseStream struct {
 	resp *http.Response
 	r    *bufio.Reader
 	t    *testing.T
+	// pilots : garder les annonces de la chanson du pilote (sinon sautées,
+	// pour lire les autres événements dans l'ordre).
+	pilots bool
 }
 
 func openStream(t *testing.T, srv *httptest.Server, token, song string) *sseStream {
@@ -262,7 +265,12 @@ func (s *sseStream) next(t *testing.T) string {
 				ch <- "EOF"
 				return
 			}
-			if line = strings.TrimRight(line, "\n"); line != "" && !strings.HasPrefix(line, "retry:") {
+			line = strings.TrimRight(line, "\n")
+			if line == "event: pilote" && !s.pilots {
+				s.r.ReadString('\n') // ligne data
+				continue
+			}
+			if line != "" && !strings.HasPrefix(line, "retry:") {
 				ch <- line
 				return
 			}
@@ -458,4 +466,52 @@ func TestSeanceArretDuServeur(t *testing.T) {
 	}
 	s := &sseStream{resp: resp, r: bufio.NewReader(resp.Body)}
 	s.until(t, "event: fin")
+}
+
+// TestSeanceRejoindreLePilote : un suiveur, sur une autre chanson ou hors
+// chanson, apprend la chanson du pilote (avec son titre).
+func TestSeanceRejoindreLePilote(t *testing.T) {
+	e := newEditEnv(t, seanceSongs)
+	admin := e.openSeance("suiveur")
+	pilot, _ := e.join(e.s.seance.Status().Code, "pilote")
+	srv := httptest.NewServer(e.s)
+	defer srv.Close()
+
+	// Suiveur sur l'accueil : flux sans chanson.
+	sa := openStream(t, srv, admin, "")
+	defer sa.close()
+	sa.pilots = true
+	sa.expect(t, "event: pilote", `data: {"chanson":""}`)
+	sp := openStream(t, srv, pilot, "moi/vent")
+	defer sp.close()
+	sa.expect(t, "event: pilote", `data: {"chanson":"moi/vent","titre":"Vent"}`)
+	// Le pilote passe à une autre chanson.
+	sp2 := openStream(t, srv, pilot, "moi/autre")
+	defer sp2.close()
+	sa.expect(t, "event: pilote", `data: {"chanson":"moi/autre","titre":"Autre"}`)
+
+	// Pastille et script sur l'accueil et les listes pour un participant ;
+	// pas sur les pages d'édition.
+	for path, want := range map[string]bool{"/": true, "/artistes": true, "/artiste/moi": true, "/moi/vent": true} {
+		r := httptest.NewRequest("GET", path, nil)
+		r.AddCookie(&http.Cookie{Name: seanceCookie, Value: admin})
+		rec := httptest.NewRecorder()
+		e.s.ServeHTTP(rec, r)
+		if got := strings.Contains(rec.Body.String(), "/static/seance.js"); got != want {
+			t.Errorf("%s : script de séance %v", path, got)
+		}
+	}
+	cookie, _ := e.login()
+	r := httptest.NewRequest("GET", "/moi/vent/modifier", nil)
+	r.AddCookie(&http.Cookie{Name: sessionCookie, Value: cookie})
+	r.AddCookie(&http.Cookie{Name: seanceCookie, Value: admin})
+	rec := httptest.NewRecorder()
+	e.s.ServeHTTP(rec, r)
+	if strings.Contains(rec.Body.String(), "/static/seance.js") {
+		t.Error("pastille de séance dans l'éditeur")
+	}
+	// Une chanson inconnue reste refusée.
+	if s := openStream(t, srv, admin, "moi/inconnue"); s.resp.StatusCode != http.StatusNotFound {
+		t.Errorf("chanson inconnue : %d", s.resp.StatusCode)
+	}
 }
