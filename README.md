@@ -141,6 +141,26 @@ OPENROUTER_REASONING=''                           # facultatif : off, low, mediu
 - **Pages lues** : seulement des adresses publiques en `http` ou `https` (jamais le serveur lui-même ni le réseau local), 2 Mio et 15 secondes au plus.
 - Une partition tirée d'un site ou d'un recueil reste soumise au droit d'auteur : elle est pour un usage personnel.
 
+## Retouche par l'IA dans l'éditeur
+
+Dans l'éditeur d'une chanson (modification comme création), le champ **« Retouche IA »** reçoit une consigne d'une ligne : « enlève tous les Lam ligne 12 », « mets le refrain en Ré », « ajoute {chorus} après le couplet 2 ». Entrée envoie, **Ctrl+K** (⌘K sur Mac) place le curseur dans le champ. Le champ n'apparaît qu'avec une clé `OPENROUTER_API_KEY`.
+
+- **Numéros de ligne** : chaque ligne de l'éditeur visuel porte dans la marge son numéro dans le texte ChordPro. L'onglet « Texte .cho » indique la ligne du curseur (« Ligne 12 »).
+- **Ligne visée** : la ligne du curseur, ou de l'accord sélectionné, est jointe à la demande (pastille « Ligne 12 × », × pour la retirer). « Enlève les Lam ici » suffit donc.
+- **Fonctionnement** : l'IA reçoit la chanson telle qu'elle est dans l'éditeur, modifications non enregistrées comprises, avec ses numéros de ligne. Elle rend seulement les lignes à remplacer, supprimer ou ajouter. Le serveur les applique et laisse les autres lignes intactes, puis vérifie la partition ; une proposition invalide est renvoyée une fois à l'IA pour correction. Elle n'a ni outil ni recherche sur internet.
+- **Différences** : la proposition s'affiche avant d'être appliquée. Les lignes retirées (−) et ajoutées (+) sont numérotées, les accords et mots changés sont mis en évidence, les parties inchangées sont repliées. **« Accepter »** met le texte dans l'éditeur, sans enregistrer ; **« Refuser »** ne change rien. Si la chanson a été modifiée pendant l'attente, seul « Refuser » reste possible. Une consigne trop vague reçoit une question en retour.
+- **Modèle** : le modèle gratuit d'OpenRouter par défaut, à chaque ouverture de l'éditeur ; DeepSeek V4.1 Flash en option. S'il est saturé, « Réessayer avec DeepSeek » renvoie la même consigne.
+
+Essai sur *Brave Margot* (82 lignes), décembre 2026 :
+
+| Modèle | Durée | Coût | Qualité |
+|---|---|---|---|
+| Gratuit (`openrouter/free`) | 0,6 à 3,5 s | gratuit | bon sur les consignes simples (accords d'une ligne) ; transposition fausse : relire les différences |
+| DeepSeek V4.1 Flash | 0,6 à 1,5 s | 0,01 à 0,06 centime | exact sur tous les essais, transposition comprise |
+
+- **Limites** : 64 Kio de texte, consigne de 500 caractères, 2 retouches simultanées, 2 minutes au plus.
+- **Confidentialité** : la chanson et la consigne sont envoyées à OpenRouter et au fournisseur du modèle, qui peut les conserver dans le cas du modèle gratuit. Le journal note seulement le modèle, la durée, les jetons, le coût et l'issue : jamais la consigne, le texte ni la clé.
+
 ## Séance de défilement partagé
 
 Pour jouer sans lâcher la guitare : une autre personne fait défiler la partition sur son téléphone, et le vôtre suit, au même endroit du texte.
@@ -358,7 +378,7 @@ internal/chordpro/   parseur ChordPro et modèle de chanson
 internal/catalog/    chargement du dossier, tri, regroupements artiste/style
 internal/auth/       mot de passe, sessions, limitation des tentatives
 internal/store/      écriture atomique, conflits, création, rangement par artiste, corbeille
-internal/ia/         création par IA : agent OpenRouter, lecture protégée des pages web, tâches en arrière-plan
+internal/ia/         création par IA : agent OpenRouter, lecture protégée des pages web, tâches en arrière-plan ; retouche d'une chanson dans l'éditeur
 internal/seance/     séance de défilement partagé : participants, relais des positions, limites, expiration
 internal/envfile/    lecture de la configuration (.env et variables d'environnement)
 internal/web/        routes, templates/ et static/ (embarqués dans le binaire)

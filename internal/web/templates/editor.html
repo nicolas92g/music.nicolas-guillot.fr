@@ -43,6 +43,10 @@
 {{- if .Styles}}
 <datalist id="styles-connus">{{range .Styles}}<option value="{{.}}">{{end}}</datalist>
 {{- end}}
+{{- if .Retouch}}
+{{/* Retouche par l'IA (editor/retouche.js) : modèles proposés, le défaut en premier. */}}
+<datalist id="retouche-modeles">{{range .Retouch}}<option value="{{.ID}}" label="{{.Name}}" data-note="{{.Note}}">{{end}}</datalist>
+{{- end}}
 {{/* Éditeur visuel : construit depuis la zone de texte, qui reste la seule
      donnée envoyée. Sans JavaScript, la page reste un éditeur de texte. */}}
 <script type="module" src="{{asset "editor/ui.js"}}"></script>

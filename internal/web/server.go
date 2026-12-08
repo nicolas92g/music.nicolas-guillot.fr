@@ -52,6 +52,9 @@ type Server struct {
 	limiter  *auth.Limiter
 	jobs     *ia.Jobs   // générations par IA ; nil sans clé ou sans édition
 	iaModels *ia.Models // modèles proposés, avec leurs prix
+	// Retouche par IA dans l'éditeur ; nil sans clé ou sans édition.
+	retoucher    *ia.Client
+	retouchSlots chan struct{} // retouches en cours
 	// Séance de défilement partagé ; nil sans édition.
 	seance        *seance.Hub
 	seanceLimiter *auth.Limiter // codes d'invitation faux, par adresse IP
@@ -113,6 +116,7 @@ func New(cat *catalog.Catalog, log *slog.Logger, opts Options) (*Server, error) 
 	s.songs.HandleFunc("GET /{artiste}/{titre}", s.handleSong)
 	if opts.PasswordHash != nil && opts.IA.Enabled() {
 		s.jobs, s.iaModels = ia.NewJobs(ia.NewAgent(opts.IA), log), ia.NewModels(opts.IA, log)
+		s.retoucher, s.retouchSlots = ia.NewClient(opts.IA), make(chan struct{}, retouchParallels)
 	}
 	if opts.PasswordHash != nil {
 		s.seance, s.seanceLimiter, s.seancePing = seance.NewHub(seance.Options{}), auth.NewLimiter(), seancePing

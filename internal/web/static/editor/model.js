@@ -18,6 +18,11 @@
 //           | { raw: text } | { comment: text, directive }
 //   Recall  = { type: "recall", label }       rappel du refrain : {chorus}
 //   Raw     = { type: "raw", text }
+//
+// Numéros de ligne : parse note sur chaque ligne, rangée et élément son
+// numéro dans le texte lu (propriété « src », non énumérable : absente des
+// comparaisons et des copies) ; serialize(model, numbers) donne ceux du texte
+// produit. L'éditeur les affiche dans la marge.
 
 export const SYNC_CHORUS = "refrains";
 export const SYNC_VERSES = "couplets";
@@ -98,6 +103,12 @@ function parseMeasure(s) {
   return beats;
 }
 
+/** Note le numéro de ligne source d'un objet du modèle (non énumérable). */
+function mark(obj, n) {
+  Object.defineProperty(obj, "src", { value: n, writable: true, configurable: true, enumerable: false });
+  return obj;
+}
+
 /** Analyse un texte ChordPro. Ne lève jamais d'exception. */
 export function parse(input) {
   const meta = { title: "", artist: "", styles: [], capo: 0, key: "", favorite: false, syncChorus: false, syncVerses: false };
@@ -120,21 +131,23 @@ export function parse(input) {
   const section = () => {
     if (!cur || cur.type !== "section") {
       flush();
-      cur = { type: "section", kind: "none", label: "", lines: [] };
+      cur = mark({ type: "section", kind: "none", label: "", lines: [] }, n);
       explicit = false;
     }
     return cur;
   };
   // Ligne que l'éditeur ne représente pas : recopiée à sa place.
   const raw = (text) => {
-    if (cur && cur.type === "section") cur.lines.push({ type: "raw", text });
-    else if (cur && cur.type === "grid") cur.rows.push({ raw: text });
-    else items.push({ type: "raw", text });
+    if (cur && cur.type === "section") cur.lines.push(mark({ type: "raw", text }, n));
+    else if (cur && cur.type === "grid") cur.rows.push(mark({ raw: text }, n));
+    else items.push(mark({ type: "raw", text }, n));
   };
 
   const lines = input.replace(/^﻿/u, "").split("\n").map((l) => l.replace(/\r$/u, ""));
   if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop(); // fin de fichier
+  let n = 0; // numéro de la ligne en cours (à partir de 1)
   for (const line of lines) {
+    n++;
     const t = line.trim();
     if (t.startsWith("#")) { raw(line); continue; }
     if (t.startsWith("{") && t.endsWith("}")) {
@@ -143,11 +156,11 @@ export function parse(input) {
       continue;
     }
     if (t === "") {
-      if (cur && cur.type === "section") cur.lines.push({ type: "empty" });
+      if (cur && cur.type === "section") cur.lines.push(mark({ type: "empty" }, n));
       continue;
     }
-    if (cur && cur.type === "grid") { cur.rows.push(parseGridRow(t)); continue; }
-    section().lines.push(parseLyricsLine(line));
+    if (cur && cur.type === "grid") { cur.rows.push(mark(parseGridRow(t), n)); continue; }
+    section().lines.push(mark(parseLyricsLine(line), n));
   }
   flush();
   return { meta, items };
@@ -186,13 +199,13 @@ export function parse(input) {
     }
     if (name in OPEN) {
       flush();
-      cur = { type: "section", kind: OPEN[name], label: value, lines: [], explicit: true };
+      cur = mark({ type: "section", kind: OPEN[name], label: value, lines: [], explicit: true }, n);
       explicit = true;
       return;
     }
     if (OPEN_GRID.has(name)) {
       flush();
-      cur = { type: "grid", label: value, rows: [] };
+      cur = mark({ type: "grid", label: value, rows: [] }, n);
       explicit = true;
       return;
     }
@@ -203,13 +216,13 @@ export function parse(input) {
     if (name === "chorus") {
       if (explicit) { raw(line); return; } // ignoré dans une section ouverte
       flush();
-      items.push({ type: "recall", label: value });
+      items.push(mark({ type: "recall", label: value }, n));
       return;
     }
     if (COMMENT.has(name)) {
       if (value === "") { raw(line); return; }
-      if (cur && cur.type === "grid") { cur.rows.push({ comment: value, directive: name }); return; }
-      section().lines.push({ type: "comment", text: value, directive: name });
+      if (cur && cur.type === "grid") { cur.rows.push(mark({ comment: value, directive: name }, n)); return; }
+      section().lines.push(mark({ type: "comment", text: value, directive: name }, n));
       return;
     }
     raw(line);
@@ -259,15 +272,20 @@ function serializeLine(l) {
 
 const directiveWithLabel = (name, label) => (label ? `{${name}: ${label}}` : `{${name}}`);
 
-/** Écrit le modèle en texte ChordPro (terminé par un saut de ligne). */
-export function serialize(model) {
+/**
+ * Écrit le modèle en texte ChordPro (terminé par un saut de ligne). Si
+ * numbers (un Map) est fourni, il reçoit le numéro de ligne produit de chaque
+ * élément, ligne et rangée du modèle.
+ */
+export function serialize(model, numbers = null) {
   const { meta, items } = model;
   const out = [];
+  const put = (obj, text) => { out.push(text); if (numbers) numbers.set(obj, out.length); };
   // Commentaires personnels (#) du tout début : gardés en tête. Les autres
   // lignes brutes (dont un second {title}, ignoré par le site) viennent après
   // les métadonnées, pour ne jamais prendre leur place.
   let i = 0;
-  for (; i < items.length && items[i].type === "raw" && items[i].text.trim().startsWith("#"); i++) out.push(items[i].text);
+  for (; i < items.length && items[i].type === "raw" && items[i].text.trim().startsWith("#"); i++) put(items[i], items[i].text);
 
   if (meta.title) out.push(`{title: ${meta.title}}`);
   if (meta.artist) out.push(`{artist: ${meta.artist}}`);
@@ -286,16 +304,16 @@ export function serialize(model) {
     prevRaw = it.type === "raw";
     switch (it.type) {
       case "raw":
-        out.push(it.text);
+        put(it, it.text);
         break;
       case "recall":
-        out.push(directiveWithLabel("chorus", it.label));
+        put(it, directiveWithLabel("chorus", it.label));
         break;
       case "grid":
-        out.push(directiveWithLabel("start_of_grid", it.label));
+        put(it, directiveWithLabel("start_of_grid", it.label));
         for (const r of it.rows) {
           const s = serializeRow(r);
-          if (s !== "") out.push(s);
+          if (s !== "") put(r, s);
         }
         out.push("{end_of_grid}");
         break;
@@ -303,11 +321,12 @@ export function serialize(model) {
         const lines = it.lines.slice();
         trimEmpty(lines);
         if (it.kind === "none") {
-          for (const l of lines) out.push(serializeLine(l));
+          if (numbers && lines.length > 0) numbers.set(it, out.length + 1);
+          for (const l of lines) put(l, serializeLine(l));
         } else {
           const k = KIND_NAME[it.kind];
-          out.push(directiveWithLabel(`start_of_${k}`, it.label));
-          for (const l of lines) out.push(serializeLine(l));
+          put(it, directiveWithLabel(`start_of_${k}`, it.label));
+          for (const l of lines) put(l, serializeLine(l));
           out.push(`{end_of_${k}}`);
         }
         break;

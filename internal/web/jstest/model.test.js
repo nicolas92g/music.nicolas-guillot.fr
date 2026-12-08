@@ -167,3 +167,56 @@ test("partitions réelles : aller-retour stable", { skip: !existsSync(songsDir) 
   }
   assert.ok(n > 0);
 });
+
+// --- Numéros de ligne -------------------------------------------------------------
+
+/** Numéro de chaque ligne, rangée et élément, dans l'ordre du modèle. */
+function numbered(m, num) {
+  const out = [];
+  for (const it of m.items) {
+    out.push([it.type, num(it)]);
+    for (const l of it.lines || []) out.push([l.type, num(l)]);
+    for (const r of it.rows || []) out.push(["row", num(r)]);
+  }
+  return out;
+}
+
+test("numéros de ligne : texte lu", () => {
+  const m = parse(SAMPLE);
+  const lines = SAMPLE.split("\n");
+  assert.deepEqual(numbered(m, (o) => o.src), [
+    ["raw", 1], ["raw", 8],
+    ["section", 10], ["lyrics", 11], ["comment", 12],
+    ["section", 15], ["lyrics", 16], ["raw", 17], ["empty", 18], ["lyrics", 19],
+    ["recall", 22],
+    ["grid", 24], ["row", 25], ["row", 26], ["row", 27],
+    ["section", 30], ["lyrics", 30],
+  ]);
+  assert.equal(lines[16 - 1], "Été [D]indien, l'œil [G]🎸 ok");
+  // Non énumérable : absent des comparaisons et des copies.
+  assert.ok(!Object.keys(m.items[2]).includes("src"));
+  assert.equal(clone(m).items[2].src, undefined);
+});
+
+test("numéros de ligne : texte produit, après insertion", () => {
+  const m = parse(SAMPLE);
+  const nums = new Map();
+  const out = serialize(m, nums).split("\n");
+  for (const it of m.items) {
+    for (const l of it.lines || []) if (l.type === "lyrics") assert.equal(out[nums.get(l) - 1], serializeLyrics(l));
+    if (it.type === "recall") assert.equal(out[nums.get(it) - 1], "{chorus}");
+  }
+  const verse = m.items[3];
+  const fin = verse.lines[3];
+  const before = nums.get(fin);
+  verse.lines.splice(0, 0, { type: "lyrics", text: "nouvelle", chords: [] });
+  const after = new Map();
+  serialize(m, after);
+  assert.equal(after.get(fin), before + 1);
+  assert.equal(after.get(verse.lines[0]), nums.get(verse) + 1);
+});
+
+test("numéros de ligne : sans métadonnées ni section", () => {
+  const m = parse("{title: A}\n\nla [G]li\n\n{comment: c}\n");
+  assert.deepEqual(numbered(m, (o) => o.src), [["section", 3], ["lyrics", 3], ["empty", 4], ["comment", 5]]);
+});

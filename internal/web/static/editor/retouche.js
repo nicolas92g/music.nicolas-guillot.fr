@@ -1,0 +1,199 @@
+// Retouche par l'IA dans l'éditeur : une consigne d'une ligne (« enlève tous
+// les Lam ligne 12 »), envoyée avec la chanson telle qu'elle est dans
+// l'éditeur ; la proposition s'affiche en différences, à accepter ou refuser.
+// Rien n'est enregistré : « Accepter » remplace seulement le texte de
+// l'éditeur, comme une modification à la main.
+
+import { diffLines, fold, hasChanges } from "./diff.js";
+
+const MAX_INSTRUCTION = 500;
+
+/**
+ * Installe la barre de retouche. Renvoie null si la page ne la propose pas
+ * (aucune clé d'IA configurée).
+ *   h            : fabrique d'éléments de l'éditeur
+ *   place(el)    : insère la barre dans la page
+ *   currentText(): texte qui serait enregistré
+ *   apply(text)  : remplace le texte de l'éditeur
+ *   currentLine(): ligne visée (numéro) ou null
+ *   csrf         : jeton anti-falsification
+ */
+export function initRetouche({ h, place, currentText, apply, currentLine, csrf }) {
+  const list = document.getElementById("retouche-modeles");
+  if (!list) return null;
+  const models = [...list.querySelectorAll("option")].map((o) => ({ id: o.value, name: o.label, note: o.dataset.note || "" }));
+  if (models.length === 0) return null;
+  const free = models[0];
+  const paid = models[1] || null;
+
+  let target = null; // ligne visée
+  let ctrl = null; // demande en cours
+  let timer = 0;
+
+  const input = h("input", { class: "rt-input", type: "text", maxLength: MAX_INSTRUCTION, autocomplete: "off",
+    enterKeyHint: "send", placeholder: "Ex. : enlève tous les Lam ligne 12", "aria-label": "Consigne de retouche pour l'IA" });
+  const go = h("button", { class: "rt-go", onclick: () => send() }, "Proposer");
+  const select = h("select", { class: "rt-model", "aria-label": "Modèle d'IA" },
+    models.map((m) => h("option", { value: m.id, title: m.note }, m.note && m !== free ? `${m.name} (${m.note})` : m.name)));
+  const lineLabel = h("span");
+  const lineChip = h("span", { class: "rt-line", hidden: true }, lineLabel,
+    h("button", { class: "rt-x", "aria-label": "Ne plus viser cette ligne", title: "Ne plus viser cette ligne",
+      onclick: () => { target = null; renderLine(); input.focus(); } }, "×"));
+  const status = h("div", { class: "rt-status", "aria-live": "polite" });
+  const panel = h("div", { class: "rt-panel", hidden: true });
+  const shortcut = /Mac|iPhone|iPad/u.test(navigator.platform) ? "⌘K" : "Ctrl+K";
+  const bar = h("div", { class: "rt", role: "region", "aria-label": "Retouche par l'IA" },
+    h("label", { class: "rt-title", title: `Raccourci : ${shortcut}` }, "Retouche IA"),
+    h("div", { class: "rt-row" }, input, go),
+    h("div", { class: "rt-row rt-opts" }, lineChip, select),
+    status, panel);
+  bar.querySelector(".rt-title").htmlFor = input.id = "retouche-consigne";
+  place(bar);
+
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); send(); } // jamais d'envoi du formulaire
+    if (e.key === "Escape" && ctrl) { e.preventDefault(); ctrl.abort(); }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== "k") return;
+    if (document.activeElement?.matches(".ve-chord-input")) return;
+    e.preventDefault();
+    input.focus();
+    input.select();
+  });
+
+  function renderLine() {
+    lineChip.hidden = target === null;
+    lineLabel.textContent = target === null ? "" : `Ligne ${target}`;
+  }
+
+  /** La ligne du curseur ou de la sélection a peut-être changé. */
+  function lineChanged() {
+    const n = currentLine();
+    if (n && n !== target) { target = n; renderLine(); }
+  }
+
+  function setStatus(...kids) {
+    status.replaceChildren(...kids);
+  }
+
+  function busy(on) {
+    go.disabled = on;
+    input.readOnly = on;
+    bar.classList.toggle("rt-busy", on);
+  }
+
+  async function send(model = select.value) {
+    const instruction = input.value.trim();
+    if (ctrl) return;
+    if (!instruction) { setStatus(h("p", { class: "rt-error" }, "Écrivez d'abord une consigne.")); input.focus(); return; }
+    const base = currentText();
+    const chosen = models.find((m) => m.id === model) || free;
+    select.value = chosen.id;
+    panel.hidden = true;
+    ctrl = new AbortController();
+    busy(true);
+    const started = Date.now();
+    const waiting = h("span");
+    const tick = () => { waiting.textContent = `Retouche en cours (${chosen.name}) … ${Math.round((Date.now() - started) / 1000)} s`; };
+    tick();
+    timer = setInterval(tick, 1000);
+    setStatus(h("p", { class: "rt-wait" }, h("span", { class: "rt-spin", "aria-hidden": "true" }), waiting, " ",
+      h("button", { class: "rt-cancel", onclick: () => ctrl?.abort() }, "Annuler")));
+    const body = new URLSearchParams({ csrf, texte: base, consigne: instruction, modele: chosen.id, ligne: target ?? "" });
+    try {
+      const res = await fetch("/ia/retouche", { method: "POST", body, signal: ctrl.signal, headers: { Accept: "application/json" } });
+      const raw = await res.text();
+      let data;
+      try { data = JSON.parse(raw); } catch { data = { erreur: raw.trim() || `Erreur ${res.status}.` }; }
+      if (!res.ok || data.erreur) showError(data.erreur || `Erreur ${res.status}.`, data.sature);
+      else if (!data.texte) setStatus(h("p", { class: "rt-answer" }, h("strong", {}, "IA : "), data.message || "Aucune réponse."));
+      else showProposal(base, data);
+    } catch (err) {
+      if (err.name === "AbortError") setStatus(h("p", {}, "Retouche annulée : la chanson n'a pas changé."));
+      else showError("Le site ne répond pas : vérifiez la connexion, puis réessayez.");
+    } finally {
+      clearInterval(timer);
+      ctrl = null;
+      busy(false);
+    }
+  }
+
+  function showError(message, saturated = false) {
+    const kids = [h("p", { class: "rt-error", role: "alert" }, message)];
+    if (saturated && paid) {
+      kids.push(h("button", { class: "rt-retry", onclick: () => send(paid.id) }, `Réessayer avec ${paid.name.split(" ")[0]}`));
+    }
+    setStatus(...kids);
+  }
+
+  function showProposal(base, data) {
+    setStatus();
+    const lines = diffLines(base, data.texte);
+    const changed = hasChanges(lines);
+    const kids = [];
+    if (data.message) kids.push(h("p", { class: "rt-summary" }, data.message));
+    if (data.problemes?.length) {
+      kids.push(h("div", { class: "error rt-problems" },
+        h("p", {}, "La proposition reste invalide ; vous pourrez corriger ces points avant d'enregistrer :"),
+        h("ul", {}, data.problemes.map((p) => h("li", {}, p)))));
+    }
+    if (!changed) {
+      kids.push(h("p", { class: "rt-same" }, "Aucune modification proposée."));
+    } else {
+      kids.push(h("div", { class: "rt-diff", role: "group", "aria-label": "Modifications proposées" }, fold(lines).flatMap(row)));
+    }
+    kids.push(h("p", { class: "rt-cost" }, `Coût : ${data.cout || "inconnu"}`));
+    const stale = h("p", { class: "rt-stale", role: "alert", hidden: true },
+      "La chanson a changé depuis la demande : cette proposition ne peut plus être acceptée. Refusez-la puis relancez la retouche.");
+    const accept = h("button", { class: "rt-accept", onclick: () => {
+      if (currentText() !== base) { stale.hidden = false; accept.disabled = true; return; }
+      apply(data.texte);
+      close();
+      input.value = "";
+      setStatus(h("p", { class: "rt-done" }, "Retouche appliquée dans l'éditeur. Elle sera enregistrée avec « Enregistrer »."));
+    } }, "Accepter");
+    const refuse = h("button", { class: "rt-refuse", onclick: () => { close(); setStatus(); input.focus(); } }, changed ? "Refuser" : "Fermer");
+    if (!changed) accept.hidden = true;
+    if (currentText() !== base) { stale.hidden = false; accept.disabled = true; }
+    kids.push(stale, h("div", { class: "rt-actions" }, accept, refuse));
+    panel.replaceChildren(...kids);
+    panel.hidden = false;
+    panel.scrollIntoView({ block: "nearest" });
+    (accept.disabled || accept.hidden ? refuse : accept).focus({ preventScroll: true });
+  }
+
+  function close() {
+    panel.hidden = true;
+    panel.replaceChildren();
+  }
+
+  /** Lignes affichées pour une entrée de la différence. */
+  function row(l) {
+    switch (l.op) {
+      case "fold":
+        return [h("div", { class: "rt-l rt-fold" }, h("span", { class: "rt-n" }), h("span", { class: "rt-s" }),
+          h("span", { class: "rt-t" }, `… ${l.count} ligne${l.count > 1 ? "s" : ""} inchangée${l.count > 1 ? "s" : ""}`))];
+      case "same":
+        return [line("rt-eq", l.b.n, " ", [l.b.text])];
+      case "del":
+        return [line("rt-del", l.a.n, "−", [h("del", {}, l.a.text)], "Ligne retirée")];
+      case "add":
+        return [line("rt-add", l.b.n, "+", [h("ins", {}, l.b.text)], "Ligne ajoutée")];
+      default: // change
+        return [
+          line("rt-del", l.a.n, "−", l.parts.filter((p) => p.op !== "add").map((p) => (p.op === "del" ? h("del", {}, p.text) : p.text)), "Avant"),
+          line("rt-add", l.b.n, "+", l.parts.filter((p) => p.op !== "del").map((p) => (p.op === "add" ? h("ins", {}, p.text) : p.text)), "Après"),
+        ];
+    }
+  }
+
+  function line(cls, n, sign, content, label) {
+    return h("div", { class: `rt-l ${cls}` },
+      h("span", { class: "rt-n" }, String(n)),
+      h("span", { class: "rt-s", "aria-label": label || null }, sign),
+      h("span", { class: "rt-t" }, ...content));
+  }
+
+  return { lineChanged };
+}

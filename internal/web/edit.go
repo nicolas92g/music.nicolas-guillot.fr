@@ -192,9 +192,10 @@ type editorPage struct {
 	Version  string
 	Problems []string
 	Conflict bool
-	IA       *ia.Snapshot // proposition de l'IA : remarques, sources, coût
-	Unsaved  bool         // contenu pas encore enregistré (protection de sortie)
-	Styles   []string     // styles déjà utilisés, proposés dans l'éditeur visuel
+	IA       *ia.Snapshot   // proposition de l'IA : remarques, sources, coût
+	Unsaved  bool           // contenu pas encore enregistré (protection de sortie)
+	Styles   []string       // styles déjà utilisés, proposés dans l'éditeur visuel
+	Retouch  []retouchModel // modèles de la retouche par IA ; vide sans clé
 }
 
 func (s *Server) handleEditForm(w http.ResponseWriter, r *http.Request) {
@@ -210,6 +211,7 @@ func (s *Server) handleEditForm(w http.ResponseWriter, r *http.Request) {
 func (s *Server) editorFor(id, text, version string) *editorPage {
 	p := &editorPage{Title: "Nouvelle chanson", Action: "/nouvelle", Cancel: "/", Text: text, Version: version}
 	p.Styles = s.styleNames()
+	p.Retouch = s.retouchModels()
 	if id != "" {
 		p.ID, p.Action, p.Cancel = id, "/"+id+"/modifier", "/"+id
 		p.Title = "Modifier"

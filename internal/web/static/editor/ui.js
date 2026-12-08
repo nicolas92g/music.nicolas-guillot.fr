@@ -19,6 +19,7 @@ import {
   differentChoruses, verses, lyricLines,
 } from "./sync.js";
 import { parseChord, parseKey, toUS, translateChord, translateKey } from "../transpose.js";
+import { initRetouche } from "./retouche.js";
 
 const NOTATION_KEY = "partitions.notation"; // partagé avec la page chanson
 const NO_CHORD = "N.C.";
@@ -95,6 +96,9 @@ function init(form) {
   let focusNext = null; // { line, at } : champ à activer après le rendu
   let lineRefs = new Map(); // clé data-k → { item, line }
   let drag = null;
+  let lineNo = () => undefined; // numéro de ligne d'un objet du modèle (recalculé au rendu)
+  let onLine = () => {}; // la ligne visée a peut-être changé (retouche)
+  const lineChanged = () => onLine();
 
   // --- Squelette de la page ---
 
@@ -122,6 +126,18 @@ function init(form) {
   rawBox.before(tabs, visual);
   form.append(bar);
   rawBox.hidden = true;
+
+  // Onglet texte : ligne du curseur, comme dans un éditeur de code.
+  const cursorInfo = h("p", { class: "ve-cursor" });
+  rawBox.append(cursorInfo);
+  let textLine = 1;
+  const updateCursor = () => {
+    textLine = textarea.value.slice(0, textarea.selectionStart).split("\n").length;
+    cursorInfo.textContent = `Ligne ${textLine}`;
+    lineChanged();
+  };
+  for (const ev of ["keyup", "click", "input", "focus", "select"]) textarea.addEventListener(ev, updateCursor);
+  document.addEventListener("selectionchange", () => { if (document.activeElement === textarea) updateCursor(); });
 
   // --- Onglets, modes, état modifié ---
 
@@ -335,10 +351,26 @@ function init(form) {
 
   // --- Rendu des sections ---
 
+  /**
+   * Numéros de ligne du texte qui serait enregistré : celui du modèle s'il a
+   * été modifié dans l'éditeur visuel, sinon le texte d'origine.
+   */
+  function numbering() {
+    if (!visualChanged()) return (o) => o.src;
+    const nums = new Map();
+    serialize(model, nums);
+    return (o) => nums.get(o);
+  }
+
+  /** Ligne précédée de son numéro, dans la marge. */
+  const numbered = (obj, el) => h("div", { class: "ve-nl" },
+    h("span", { class: "ve-num", "aria-hidden": "true" }, String(lineNo(obj) ?? "")), el);
+
   let keySeq = 0;
   function render() {
     lineRefs = new Map();
     keySeq = 0;
+    lineNo = numbering();
     const kids = [];
     model.items.forEach((item, i) => {
       kids.push(insertBar(i, false));
@@ -347,6 +379,7 @@ function init(form) {
     kids.push(insertBar(model.items.length, true));
     body.replaceChildren(...kids);
     renderBar();
+    if (sel) lineChanged();
     if (focusNext) {
       const { line, at } = focusNext;
       focusNext = null;
@@ -423,7 +456,7 @@ function init(form) {
       case "section": return renderSection(item, i);
       case "grid": return renderGrid(item, i);
       case "recall": return renderRecall(item, i);
-      default: return h("div", { class: "ve-raw", title: "Modifiable dans l'onglet Texte .cho" }, item.text);
+      default: return numbered(item, h("div", { class: "ve-raw", title: "Modifiable dans l'onglet Texte .cho" }, item.text));
     }
   }
 
@@ -466,7 +499,8 @@ function init(form) {
     const label = h("input", { class: "ve-label", value: item.label, placeholder: "Libellé (facultatif)", "aria-label": "Libellé du rappel",
       oninput: () => { item.label = label.value.trim(); updateDirty(); } });
     return h("div", { class: "ve-recall" },
-      h("div", { class: "ve-head" }, h("span", { class: "ve-kind" }, "↻ Refrain"), label,
+      h("div", { class: "ve-head" }, h("span", { class: "ve-num", "aria-hidden": "true" }, String(lineNo(item) ?? "")),
+        h("span", { class: "ve-kind" }, "↻ Refrain"), label,
         itemTools(i, { canDelete: !model.meta.syncChorus })),
       h("p", { class: "ve-preview" }, ref ? `« ${first ? first.text : ref.label || "Refrain"} … »` : "Aucun refrain à rappeler : ajoutez un refrain avant."));
   }
@@ -476,6 +510,10 @@ function init(form) {
   function renderLine(item, line, li) {
     const k = String(++keySeq);
     lineRefs.set(k, { item, line });
+    return numbered(line, lineContent(item, line, li, k));
+  }
+
+  function lineContent(item, line, li, k) {
     if (line.type === "raw") return h("div", { class: "ve-raw", title: "Modifiable dans l'onglet Texte .cho" }, line.text);
     if (mode === "chords") {
       if (line.type === "comment") return h("div", { class: "ve-comment" }, line.text);
@@ -644,7 +682,7 @@ function init(form) {
       oninput: () => { item.label = label.value.trim(); updateDirty(); } });
     const box = h("section", { class: "ve-sec ve-grid" },
       h("div", { class: "ve-head" }, h("span", { class: "ve-kind" }, "Grille"), label, itemTools(i)));
-    item.rows.forEach((row, ri) => box.append(renderRow(item, row, ri)));
+    item.rows.forEach((row, ri) => box.append(numbered(row, renderRow(item, row, ri))));
     box.append(h("button", { class: "ve-add", onclick: () => { item.rows.push({ measures: [[]], note: "" }); changed(); } }, "+ Rangée"));
     return box;
   }
@@ -815,6 +853,17 @@ function init(form) {
         message));
   }
 
+  body.addEventListener("focusin", (e) => { if (e.target.dataset.k) lineChanged(); });
+
+  /** Ligne visée : curseur de l'onglet texte, accord ou lettre sélectionné, champ de paroles actif. */
+  function currentLine() {
+    if (tab === "text") return textLine;
+    if (sel) return lineNo(sel.line) ?? null;
+    const a = document.activeElement;
+    const ref = a && body.contains(a) && a.dataset.k ? lineRefs.get(a.dataset.k) : null;
+    return ref ? lineNo(ref.line) ?? null : null;
+  }
+
   body.addEventListener("click", (e) => {
     if (mode !== "chords" || e.target.closest(".ve-c")) return;
     const l = e.target.closest(".ve-l");
@@ -910,6 +959,26 @@ function init(form) {
     e.preventDefault();
     e.returnValue = "";
   });
+
+  // --- Retouche par l'IA ---
+
+  /** Texte qui serait enregistré : même règle que l'envoi du formulaire. */
+  const currentText = () => (tab === "visual" && visualChanged() ? serialize(model) : textarea.value);
+
+  const retouche = initRetouche({
+    h,
+    place: (el) => tabs.after(el),
+    currentText,
+    currentLine,
+    csrf: form.querySelector("input[name=csrf]").value,
+    apply: (text) => {
+      textarea.value = text;
+      if (tab === "visual") load();
+      else updateCursor();
+      updateDirty();
+    },
+  });
+  if (retouche) onLine = retouche.lineChanged;
 
   renderTabs();
   load();
