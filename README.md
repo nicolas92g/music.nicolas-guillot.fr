@@ -156,11 +156,35 @@ Pour jouer sans lâcher la guitare : une autre personne fait défiler la partiti
 
 Sécurité : le code d'invitation (128 bits aléatoires) est placé après `#` dans le lien, la partie d'une adresse que le navigateur n'envoie jamais au serveur : il n'apparaît dans aucun journal. La page « Rejoindre » le transmet dans une requête, puis le serveur pose un cookie de participant (`HttpOnly`, `SameSite=Strict`). Les envois d'un autre site sont refusés, les positions sont vérifiées (chanson existante, ligne dans les limites), un suiveur ne peut rien envoyer, le débit est limité, et 5 codes faux en 15 minutes bloquent l'adresse IP pendant 15 minutes. Les positions arrivent par un flux d'événements (SSE) qui reste ouvert : il doit traverser le reverse proxy sans être retenu (voir HTTPS).
 
+## Doigtés des accords
+
+Sur une chanson, toucher un accord (ou le survoler à la souris) ouvre une bulle avec le schéma du doigté : cordes à vide (○) et étouffées (×), numéros de doigts (1 index … 4 auriculaire), barré, case de départ (« 5 fr »), et la tablature (`x02210`). ‹ et › parcourent jusqu'à 8 doigtés ; le dernier choisi est mémorisé dans le navigateur pour cet accord. Le doigté suit la transposition et la notation affichées. Échap, ou toucher ailleurs, ferme la bulle ; rien ne s'ouvre sur `N.C.`.
+
+Les doigtés ne sont pas saisis à la main : `static/accords.js` les calcule dans le navigateur.
+
+- **Types d'accords** : 35, décrits par leurs intervalles (notes indispensables, notes facultatives comme la quinte) : majeur, `m`, `5`, `7`, `m7`, `maj7`, `mmaj7`, `6`, `m6`, `69`, `m69`, `sus2`, `sus4`, `7sus4`, `7sus2`, `9sus4`, `add9`, `madd9`, `add11`, `9`, `m9`, `maj9`, `11`, `m11`, `13`, `7b9`, `7#9`, `7#11`, `maj7#11`, `7b5`, `7#5`, `dim`, `dim7`, `m7b5`, `aug`, avec leurs autres écritures (`M7`, `min`, `ø`, `°`…). Écriture française : `-` veut dire diminué (`D#-`, `D#7-` pour la septième diminuée, `Bm7-5`), `+` augmenté (`D+`, `D5+`). Un type inconnu ou ambigu (`m4`, `7m`…) affiche « Doigté non disponible ».
+- **Recherche** : en accordage standard, par fenêtres de 4 cases jusqu'à la 15e, les doigtés qui contiennent toutes les notes indispensables, et rien d'autre que les notes de l'accord, avec la fondamentale à la basse (ou la basse demandée, `C/E`).
+- **Jouabilité** : 4 doigts au plus (le barré de l'index compte pour un), écart de 3 cases au plus entre cases appuyées, et de 2 entre deux doigts voisins ou entre l'index et l'annulaire (Gmaj7 `xx5477` écarté), pas de corde à vide sous un barré, pas de doigts croisés ni coincés (Gmaj7 `354433` écarté) ; une seule corde étouffée au milieu, et seulement si le doigt de la corde plus grave peut l'étouffer (`8x887x`).
+- **Classement** : les doigtés qui étouffent 3 cordes ou plus passent après tous les autres ; un barré long à peu de doigts est favorisé (Gm7 `353333` en premier) ; puis un coût par doigté (position sur le manche, nombre de doigts, écart, cordes étouffées, cordes à vide en position haute, notes facultatives absentes…), les positions basses d'abord ; puis des doigtés répartis sur le manche, sans variantes qui ne diffèrent que d'une corde.
+
+Pour relire la banque complète (12 notes × 35 types) ou quelques accords :
+
+```sh
+node internal/web/jstest/banque.mjs
+node internal/web/jstest/banque.mjs Am F Bm7b5 D/F#
+```
+
+**Validation** : les doigtés calculés sont comparés à une base de doigtés libre, indépendante, utilisée seulement par les tests : [chords-db](https://github.com/tombatossals/chords-db) (version 0.5.1, licence MIT, © 2016 David Rubert ; texte de la licence dans `internal/web/jstest/testdata/doigtes-reference.json`). Sur 396 accords : même premier doigté pour 55 % (66 % des accords courants), premier doigté de la base dans nos 3 premiers pour 72 %, et 63 % des doigtés de la base qui respectent nos règles se retrouvent dans nos 8. Les écarts sont surtout des alternatives aussi valables (`Em7` : 020000 ou 022030) ; les doigtés de la base à basse autre que la fondamentale sont écartés par choix, et nos règles de main en écartent d'autres (maj7 barrés « en mi » comme `F#maj7` 243322, extensions de 3 cases entre index et annulaire). Les doigtés usuels (`Am` x02210, `C` x32010, `F` 133211, `Bm` x24432…) sont exigés un par un. Le rapport :
+
+```sh
+node internal/web/jstest/comparer.mjs [--details]
+```
+
 ## Tests
 
 ```sh
 go test ./...     # parseur, catalogue, authentification, écriture, pages, scripts de sauvegarde et de déploiement
-node --test       # transposition et éditeur visuel (JavaScript), Node 22 ou plus récent
+node --test       # transposition, éditeur visuel, doigtés (JavaScript), Node 22 ou plus récent
 ```
 
 ## Déploiement sur Raspberry Pi
@@ -327,7 +351,7 @@ internal/ia/         création par IA : agent OpenRouter, lecture protégée des
 internal/seance/     séance de défilement partagé : participants, relais des positions, limites, expiration
 internal/envfile/    lecture de la configuration (.env et variables d'environnement)
 internal/web/        routes, templates/ et static/ (embarqués dans le binaire)
-internal/web/jstest/ tests JavaScript (transposition, éditeur, position de la séance)
+internal/web/jstest/ tests JavaScript (transposition, éditeur, séance, doigtés) et outils de la banque d'accords
 deploy/              déploiement et sauvegarde : scripts, unités systemd, tests
 songs/               partitions (hors du dépôt)
 ```

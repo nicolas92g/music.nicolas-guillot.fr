@@ -82,7 +82,10 @@ if (panel) {
 
   const apply = () => {
     for (const el of chords) {
-      el.textContent = translateChord(transposeChord(el.dataset.chord, offset, keyName), notation);
+      const played = transposeChord(el.dataset.chord, offset, keyName);
+      // Accord joué, en notation américaine : lu par la bulle de doigté.
+      el.dataset.joue = played;
+      el.textContent = translateChord(played, notation);
     }
     if (key) key.textContent = translateKey(transposeKey(keyName, offset), notation);
     display.textContent = offset === 0 ? "" : (offset > 0 ? "+" : "−") + Math.abs(offset);
@@ -94,6 +97,7 @@ if (panel) {
       const n = Number(b.dataset.size);
       b.disabled = (n < 0 && size <= SIZE_MIN) || (n > 0 && size >= SIZE_MAX);
     }
+    document.dispatchEvent(new CustomEvent("partitions:accords"));
   };
 
   panel.addEventListener("click", (e) => {

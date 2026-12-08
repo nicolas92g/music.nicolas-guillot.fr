@@ -532,3 +532,31 @@ body[data-seance] main { padding-bottom: 5rem; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, .2);
 }
 .seance-join-pilot:hover { text-decoration: none; filter: brightness(1.1); }
+
+/* --- Bulle de doigté (doigte.js) ------------------------------------------- */
+html.doigtes .song .c[data-chord]:not([data-chord="N.C."]) { cursor: pointer; }
+html.doigtes .song .c[data-chord]:not([data-chord="N.C."]):hover { text-decoration: underline dotted; text-underline-offset: .2em; }
+.doigte {
+  position: absolute; z-index: 30; width: max-content; max-width: calc(100vw - 1rem);
+  padding: .5rem .75rem .6rem; border: 1px solid var(--line); border-radius: .6rem;
+  background: var(--bg); color: var(--fg); box-shadow: 0 4px 16px rgba(0, 0, 0, .25); text-align: center;
+}
+.doigte[hidden] { display: none; }
+.doigte p { margin: 0; }
+.doigte-nom { font-weight: 700; color: var(--accent); }
+.doigte-vide { margin-top: .25rem !important; color: var(--muted); font-size: .9rem; }
+.doigte-schema { display: block; width: 8.5rem; height: auto; margin: .15rem auto 0; color: var(--fg); }
+.doigte-schema .d-fret, .doigte-schema .d-string { stroke: currentColor; stroke-width: 1; opacity: .7; }
+.doigte-schema .d-nut { stroke: currentColor; stroke-width: 4; }
+.doigte-schema .d-open { fill: none; stroke: currentColor; stroke-width: 1.3; }
+.doigte-schema .d-muted { stroke: currentColor; stroke-width: 1.5; }
+.doigte-schema .d-dot { fill: var(--accent); }
+.doigte-schema .d-finger { fill: var(--bg); font-size: 9.5px; font-weight: 700; }
+.doigte-schema .d-label { fill: currentColor; font-size: 9px; }
+.doigte-tab { font-family: ui-monospace, monospace; font-size: .85rem; color: var(--muted); }
+.doigte-nav { display: flex; align-items: center; justify-content: center; gap: .5rem; margin-top: .3rem; }
+.doigte-nav button { min-width: 2.25rem; min-height: 2.25rem; padding: 0 .5rem; font-size: 1.1rem; line-height: 1; }
+.doigte-pos { min-width: 2.5rem; font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+@media print {
+  .doigte { display: none; }
+}

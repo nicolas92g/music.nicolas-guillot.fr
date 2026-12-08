@@ -85,8 +85,9 @@ for (const type of ["touchstart", "touchmove", "wheel"]) {
   window.addEventListener(type, gesture, { passive: true });
 }
 window.addEventListener("pointerdown", (e) => {
-  // Un clic sur la pastille ou le panneau n'est pas un défilement.
-  if (!e.target.closest(".seance-dock, .seance-panel")) gesture();
+  // Un clic sur la pastille, le panneau, un accord ou sa bulle de doigté
+  // n'est pas un défilement.
+  if (!e.target.closest(".seance-dock, .seance-panel, .doigte, .c")) gesture();
 }, { passive: true });
 window.addEventListener("keydown", (e) => {
   if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(e.key)) gesture();
