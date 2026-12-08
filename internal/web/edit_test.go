@@ -533,3 +533,39 @@ func TestEditeurStylesExistants(t *testing.T) {
 		}
 	}
 }
+
+// Sur le réseau local, le site est servi en HTTP simple à l'adresse IP du Pi :
+// le cookie de session ne peut pas y être Secure, sinon le navigateur le
+// refuse. Il le reste dans tous les autres cas, même si l'en-tête vient
+// d'ailleurs que du proxy local.
+func TestConnexionHTTPLocal(t *testing.T) {
+	e := newEditEnv(t, exemple)
+	cases := []struct {
+		remote, proto string
+		secure        bool
+	}{
+		{"127.0.0.1:5000", "http", false},
+		{"127.0.0.1:5000", "https", true},
+		{"127.0.0.1:5000", "", true},
+		{"192.0.2.10:4000", "http", true},
+	}
+	for _, c := range cases {
+		form := url.Values{"motdepasse": {testPassword}, "suivant": {"/"}}
+		r := httptest.NewRequest("POST", "/connexion", strings.NewReader(form.Encode()))
+		r.RemoteAddr = c.remote
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if c.proto != "" {
+			r.Header.Set("X-Forwarded-Proto", c.proto)
+			r.Header.Set("X-Forwarded-For", "192.168.1.20")
+		}
+		rec := httptest.NewRecorder()
+		e.s.ServeHTTP(rec, r)
+		cookies := rec.Result().Cookies()
+		if rec.Code != http.StatusSeeOther || len(cookies) == 0 {
+			t.Fatalf("%s %q : %d", c.remote, c.proto, rec.Code)
+		}
+		if cookies[0].Secure != c.secure {
+			t.Errorf("%s %q : Secure = %v, attendu %v", c.remote, c.proto, cookies[0].Secure, c.secure)
+		}
+	}
+}

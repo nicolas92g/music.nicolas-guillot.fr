@@ -62,14 +62,14 @@ var seancePages = map[string]bool{"songs.html": true, "song.html": true, "groups
 
 // --- Cookie de participant -----------------------------------------------------
 
-func setSeanceCookie(w http.ResponseWriter, token string, expires time.Time) {
+func setSeanceCookie(w http.ResponseWriter, r *http.Request, token string, expires time.Time) {
 	http.SetCookie(w, &http.Cookie{Name: seanceCookie, Value: token, Path: "/", Expires: expires,
-		MaxAge: int(time.Until(expires).Seconds()), HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
+		MaxAge: int(time.Until(expires).Seconds()), HttpOnly: true, Secure: !plainHTTP(r), SameSite: http.SameSiteStrictMode})
 }
 
-func clearSeanceCookie(w http.ResponseWriter) {
+func clearSeanceCookie(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{Name: seanceCookie, Value: "", Path: "/", MaxAge: -1,
-		HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
+		HttpOnly: true, Secure: !plainHTTP(r), SameSite: http.SameSiteStrictMode})
 }
 
 func seanceToken(r *http.Request) string {
@@ -131,14 +131,14 @@ func (s *Server) handleSeanceOpen(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Séance impossible : le serveur s'arrête.", http.StatusServiceUnavailable)
 		return
 	}
-	setSeanceCookie(w, token, s.seance.Status().Expires)
+	setSeanceCookie(w, r, token, s.seance.Status().Expires)
 	s.log.Info("séance ouverte", "role", string(role))
 	http.Redirect(w, r, "/seance", http.StatusSeeOther)
 }
 
 func (s *Server) handleSeanceEnd(w http.ResponseWriter, r *http.Request) {
 	s.seance.End()
-	clearSeanceCookie(w)
+	clearSeanceCookie(w, r)
 	s.log.Info("séance terminée")
 	http.Redirect(w, r, "/seance", http.StatusSeeOther)
 }
@@ -147,14 +147,29 @@ func (s *Server) handleSeanceEnd(w http.ResponseWriter, r *http.Request) {
 // la voit. Derrière le reverse proxy local, X-Forwarded-Proto donne le schéma.
 func siteURL(r *http.Request) string {
 	scheme := "http"
-	if r.TLS != nil {
+	if r.TLS != nil || forwardedProto(r) == "https" {
 		scheme = "https"
-	} else if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
-		if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() && r.Header.Get("X-Forwarded-Proto") == "https" {
-			scheme = "https"
-		}
 	}
 	return scheme + "://" + r.Host
+}
+
+// forwardedProto renvoie le schéma transmis par le reverse proxy local (vide
+// si la requête ne vient pas de lui).
+func forwardedProto(r *http.Request) string {
+	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+		if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+			return r.Header.Get("X-Forwarded-Proto")
+		}
+	}
+	return ""
+}
+
+// plainHTTP : le navigateur est venu en HTTP simple par le reverse proxy
+// local, par exemple sur le réseau local à l'adresse IP du Pi. Les cookies
+// n'y sont alors pas marqués Secure, sans quoi le navigateur les refuserait.
+// Dans tous les autres cas ils le restent.
+func plainHTTP(r *http.Request) bool {
+	return r.TLS == nil && forwardedProto(r) == "http"
 }
 
 // qrSVG dessine le QR code d'un texte en SVG : un tracé par module noir,
@@ -227,7 +242,7 @@ func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.seanceLimiter.Success(ip)
-	setSeanceCookie(w, token, s.seance.Status().Expires)
+	setSeanceCookie(w, r, token, s.seance.Status().Expires)
 	next := "/"
 	if id := s.seance.Song(); id != "" {
 		if _, ok := s.cat.Song(id); ok {
@@ -319,7 +334,7 @@ func (s *Server) handleSeanceLeave(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.seance.Leave(seanceToken(r))
-	clearSeanceCookie(w)
+	clearSeanceCookie(w, r)
 	w.WriteHeader(http.StatusNoContent)
 }
 

@@ -280,6 +280,17 @@ partitions.example.org {
 }
 ```
 
+**Depuis le réseau local.** Si le routeur ne sait pas renvoyer vers le Pi les connexions faites à son propre nom de domaine depuis la maison, le site est aussi servi en HTTP simple à l'adresse IP du Pi (et à son nom `raspberrypi.local`) :
+
+```
+http://192.168.1.100, http://raspberrypi.local {
+    encode gzip
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+Caddy indique le schéma au site (`X-Forwarded-Proto: http`) : les cookies de connexion et de séance n'y sont alors pas marqués `Secure`, sans quoi le navigateur les refuserait ; ils le restent en HTTPS. En HTTP, le mot de passe passe en clair sur le réseau local, et le navigateur n'autorise ni le maintien de l'écran allumé pendant une séance ni la copie automatique du lien d'invitation (il est sélectionné pour une copie à la main). Réservez l'adresse IP du Pi dans le routeur (bail DHCP fixe) pour qu'elle ne change pas.
+
 ### 5. Sauvegarde sur Google Drive
 
 Chaque nuit (vers 3 h 30), `deploy/sauvegarde.sh` crée un zip daté du dossier des partitions, corbeille comprise (`partitions-AAAA-MM-JJ.zip`), le garde dans `/opt/partitions/sauvegardes` et l'envoie sur Google Drive avec [rclone](https://rclone.org/). Seuls les **7 zips les plus récents** sont conservés, sur le Pi comme sur Drive, et les anciens ne sont supprimés qu'après un envoi réussi. Si le Pi était éteint à l'heure prévue, la sauvegarde est faite à son prochain démarrage. Les fichiers ne sont pas chiffrés.
