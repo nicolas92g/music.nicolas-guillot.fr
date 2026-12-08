@@ -56,7 +56,11 @@ header.site {
   padding: .75rem max(1rem, calc((100% - 60rem) / 2 + 1rem));
   border-bottom: 1px solid var(--line);
 }
-header.site .brand { font-weight: 700; font-size: 1.15rem; color: var(--fg); }
+header.site .brand { font-weight: 700; font-size: 1.15rem; color: var(--fg); white-space: nowrap; }
+/* Logo en ligne avec le texte : l'en-tête reste aligné sur la ligne de base. */
+header.site .logo { width: 1.7rem; height: 1.7rem; vertical-align: -.45rem; margin-right: .4rem; }
+.logo-pick { fill: var(--accent); }
+.logo-note { fill: var(--bg); }
 header.site nav { display: flex; gap: 1rem; }
 /* Sur grand écran, le conteneur du menu est transparent : disposition inchangée. */
 header.site .menu { display: contents; }

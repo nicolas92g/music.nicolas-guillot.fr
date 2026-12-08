@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Partitions">
+  <!-- Logo du site : un médiator portant une croche. Icône de l'onglet ; le
+       même dessin est repris dans l'en-tête (templates/base.html). -->
+  <style>
+    .pick { fill: #b4441f; }
+    .note { fill: #fbfaf7; }
+    @media (prefers-color-scheme: dark) {
+      .pick { fill: #f0915f; }
+      .note { fill: #1a1917; }
+    }
+  </style>
+  <path class="pick" d="M32 61C21 52 5 35 5 19 5 9 16 3 32 3s27 6 27 16c0 16-16 33-27 42Z"/>
+  <path class="note" d="M30 13h5v4c4 2 9 5 10 11-3-3-6-5-10-5v17c0 5-5 9-11 9-5 0-8-3-8-6 0-5 5-8 10-8 2 0 3 0 4 1Z"/>
+</svg>

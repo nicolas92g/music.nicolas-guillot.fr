@@ -28,7 +28,7 @@ import (
 //go:embed templates/*.html
 var templateFS embed.FS
 
-//go:embed static/*.css static/*.js static/editor/*.js
+//go:embed static/*.css static/*.js static/*.svg static/editor/*.js
 var staticFS embed.FS
 
 // Options configure l'édition en ligne. Sans haché de mot de passe,

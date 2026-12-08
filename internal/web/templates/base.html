@@ -5,12 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}} · Partitions</title>
 <link rel="stylesheet" href="{{asset "style.css"}}">
+<link rel="icon" href="{{asset "logo.svg"}}" type="image/svg+xml">
 <script src="{{asset "menu.js"}}"></script>
 {{- block "head" .}}{{end}}
 </head>
 <body{{with .Seance}} data-seance="{{.Role}}"{{if .Admin}} data-seance-admin{{end}}{{end}}>
 <header class="site">
-  <a class="brand" href="/">Partitions</a>
+  <a class="brand" href="/">
+    {{- /* Logo : médiator portant une croche (même dessin que static/logo.svg). */ -}}
+    <svg class="logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path class="logo-pick" d="M32 61C21 52 5 35 5 19 5 9 16 3 32 3s27 6 27 16c0 16-16 33-27 42Z"/><path class="logo-note" d="M30 13h5v4c4 2 9 5 10 11-3-3-6-5-10-5v17c0 5-5 9-11 9-5 0-8-3-8-6 0-5 5-8 10-8 2 0 3 0 4 1Z"/></svg>
+    Partitions</a>
   <button type="button" class="burger" aria-controls="menu" aria-expanded="false" aria-label="Menu"></button>
   <div class="menu" id="menu">
   <nav>

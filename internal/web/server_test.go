@@ -410,3 +410,20 @@ func TestReperesDeDefilement(t *testing.T) {
 		t.Error("chanson inconnue : aucun repère attendu")
 	}
 }
+
+func TestLogo(t *testing.T) {
+	s := newTestServer(t, nil)
+	_, page := get(t, s, "/")
+	mustContain(t, page, `<link rel="icon" href="/static/logo.svg?v=`, `type="image/svg+xml">`,
+		`<a class="brand" href="/"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true"`)
+	m := regexp.MustCompile(`href="(/static/logo\.svg\?v=[^"]+)"`).FindStringSubmatch(page)
+	if m == nil {
+		t.Fatal("lien de l'icône introuvable")
+	}
+	r := httptest.NewRequest("GET", m[1], nil)
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, r)
+	if rec.Code != 200 || rec.Header().Get("Content-Type") != "image/svg+xml" || !strings.Contains(rec.Body.String(), `class="pick"`) {
+		t.Errorf("logo.svg : %d %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+}
