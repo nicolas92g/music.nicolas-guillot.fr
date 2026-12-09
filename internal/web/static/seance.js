@@ -57,7 +57,10 @@ function apply(pos) {
   const target = targetScroll(measure(), pos);
   if (target === null) return;
   const max = document.documentElement.scrollHeight - window.innerHeight;
-  const top = Math.max(0, Math.min(target, max));
+  // Arrondi au pixel supérieur : le navigateur tronque un défilement
+  // fractionnaire (mise en page à fractions de pixel, taille A−/A+…), ce qui
+  // laisserait le suiveur un pixel avant la ligne du pilote.
+  const top = Math.max(0, Math.min(Math.ceil(target), max));
   const delta = Math.abs(top - window.scrollY);
   if (delta < 1) return;
   applying = true;
