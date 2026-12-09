@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -182,10 +183,74 @@ func TestAccueil(t *testing.T) {
 		t.Fatalf("statut %d", code)
 	}
 	mustContain(t, body, `href="/artistes"`, `href="/styles"`, `href="/_inconnu/orpheline"`)
-	// Tri alphabétique sans tenir compte des accents ni de la casse.
-	a, b, c := strings.Index(body, "Avec capo"), strings.Index(body, "Sans capo"), strings.Index(body, "Été indien")
-	if !(a < c && c < b) {
+	// Liste complète, après la sélection au hasard : tri alphabétique sans
+	// tenir compte des accents ni de la casse.
+	_, list, ok := strings.Cut(body, `id="toutes"`)
+	if !ok {
+		t.Fatal("liste complète absente")
+	}
+	a, b, c := strings.Index(list, "Avec capo"), strings.Index(list, "Sans capo"), strings.Index(list, "Été indien")
+	if !(a >= 0 && a < c && c < b) {
 		t.Errorf("ordre inattendu : Avec=%d Été=%d Sans=%d", a, c, b)
+	}
+}
+
+func TestAccueilSelection(t *testing.T) {
+	files := map[string]string{}
+	for i := range 10 {
+		files[fmt.Sprintf("c%d.cho", i)] = fmt.Sprintf("{title: Chanson %d}\n{artist: Artiste %d}\n{meta: style Style %d}\n", i, i%8, i%3)
+	}
+	s := newTestServer(t, files)
+	r := httptest.NewRequest("GET", "/", nil)
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, r)
+	body := rec.Body.String()
+	if rec.Header().Get("Cache-Control") != "no-store" {
+		t.Error("la sélection au hasard ne doit pas être gardée en cache")
+	}
+	mustContain(t, body, "10 chansons", `href="/artistes">8 artistes</a>`, `href="/styles">3 styles</a>`,
+		`href="/hasard"`, "Au hasard", "Tous les artistes →")
+	section := func(id string) string {
+		_, after, _ := strings.Cut(body, `id="`+id+`"`)
+		before, _, _ := strings.Cut(after, "</section>")
+		return before
+	}
+	if n := strings.Count(section("h-hasard"), "<li>"); n != homeSongs {
+		t.Errorf("%d chansons au hasard, attendu %d", n, homeSongs)
+	}
+	if n := strings.Count(section("h-artistes"), `class="name"`); n != homeArtists {
+		t.Errorf("%d artistes au hasard, attendu %d", n, homeArtists)
+	}
+	// Styles : les plus fournis en tête (Style 0 : 4 chansons ; 1 et 2 : 3).
+	st := section("h-styles")
+	if i0, i1 := strings.Index(st, "Style 0"), strings.Index(st, "Style 1"); i0 < 0 || i1 < i0 {
+		t.Errorf("styles : %s", st)
+	}
+}
+
+func TestChansonAuHasard(t *testing.T) {
+	s := newTestServer(t, sample)
+	seen := map[string]bool{}
+	for range 30 {
+		rec := httptest.NewRecorder()
+		s.ServeHTTP(rec, httptest.NewRequest("GET", "/hasard", nil))
+		loc := rec.Header().Get("Location")
+		if rec.Code != http.StatusSeeOther || rec.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("hasard : %d %q", rec.Code, loc)
+		}
+		if code, _ := get(t, s, loc); code != http.StatusOK {
+			t.Fatalf("%s : %d", loc, code)
+		}
+		seen[loc] = true
+	}
+	if len(seen) < 2 {
+		t.Errorf("toujours la même chanson : %v", seen)
+	}
+	empty := newTestServer(t, map[string]string{})
+	rec := httptest.NewRecorder()
+	empty.ServeHTTP(rec, httptest.NewRequest("GET", "/hasard", nil))
+	if rec.Header().Get("Location") != "/" {
+		t.Errorf("sans chanson : %q", rec.Header().Get("Location"))
 	}
 }
 

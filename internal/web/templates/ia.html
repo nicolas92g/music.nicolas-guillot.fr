@@ -28,9 +28,11 @@ OPENROUTER_MODEL=deepseek/deepseek-v4.1-flash</pre>
         <input type="file" name="pieces" multiple accept="image/*,application/pdf,.pdf,.txt,.cho,.chopro,text/plain" class="ia-files">
         <span>📄 Ajouter des fichiers</span>
       </label>
+      <button type="button" class="ia-btn ia-paste" hidden>📋 Coller une capture</button>
     </div>
     <ol class="ia-list" hidden></ol>
     <p class="ia-hint">Photos (une par page, dans l'ordre), images, PDF, texte ou ChordPro : {{.MaxPieces}} au plus, {{.MaxMiB}} Mio en tout.</p>
+    <p class="ia-hint ia-desktop">Sur ordinateur : collez une capture d'écran avec <kbd>Ctrl</kbd>+<kbd>V</kbd> (<kbd>⌘</kbd>+<kbd>V</kbd> sur Mac), ou glissez des fichiers ici.</p>
   </fieldset>
   <label for="ia-lien">Lien vers une page de partition</label>
   <input type="url" id="ia-lien" name="lien" inputmode="url" autocomplete="off" placeholder="https://…" value="{{.Link}}">
@@ -38,7 +40,6 @@ OPENROUTER_MODEL=deepseek/deepseek-v4.1-flash</pre>
   <textarea id="ia-texte" name="texte" rows="5" maxlength="{{.MaxText}}" placeholder="Paroles, accords…">{{.Pasted}}</textarea>
   <label for="ia-consigne">Consigne (facultative)</label>
   <textarea id="ia-consigne" name="consigne" rows="2" maxlength="2000" placeholder="Ex. : capo 2, refrain en fin de chanson">{{.Instruction}}</textarea>
-  <label class="ia-check"><input type="checkbox" name="melodie" value="1"{{if .Melody}} checked{{end}}> Déduire les accords de la mélodie là où la partition n'en donne pas</label>
   <label for="ia-modele">Modèle d'IA <small>(prix par million de jetons : lus / produits)</small></label>
   <select id="ia-modele" name="modele" class="ia-model">
     {{- range .Models}}

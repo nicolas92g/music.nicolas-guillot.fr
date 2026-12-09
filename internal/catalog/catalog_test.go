@@ -139,8 +139,27 @@ func TestChansonsDunArtiste(t *testing.T) {
 	for _, a := range c.Artists() {
 		names = append(names, a.Name)
 	}
-	if !reflect.DeepEqual(names, []string{"Lui", "Moi"}) {
-		t.Errorf("artistes = %q", names)
+	if !reflect.DeepEqual(names, []string{"Moi", "Lui"}) {
+		t.Errorf("artistes = %q, attendu le plus fourni en tête", names)
+	}
+}
+
+func TestArtistesParNombreDeChansons(t *testing.T) {
+	c, _ := load(t, map[string]string{
+		"d/1.cho": "{title: A}\n{artist: Zoé}",
+		"d/2.cho": "{title: B}\n{artist: Zoé}",
+		"d/3.cho": "{title: C}\n{artist: Bob}",
+		"d/4.cho": "{title: D}\n{artist: Ana}",
+		"d/5.cho": "{title: E}",
+		"d/6.cho": "{title: F}",
+		"d/7.cho": "{title: G}",
+	})
+	var names []string
+	for _, a := range c.Artists() {
+		names = append(names, a.Name)
+	}
+	if want := []string{"Zoé", "Ana", "Bob", UnknownArtistName}; !reflect.DeepEqual(names, want) {
+		t.Errorf("artistes = %q, attendu %q", names, want)
 	}
 }
 

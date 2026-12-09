@@ -249,6 +249,7 @@ func (c *Catalog) rebuild() {
 		}
 		return []string{s.Artist}
 	}, UnknownArtistName, UnknownArtistSlug)
+	byCount(c.artists)
 	c.styles = group(c.sorted, func(s *chordpro.Song) []string { return s.Styles },
 		NoStyleName, NoStyleSlug)
 }
@@ -292,6 +293,21 @@ func group(songs []*chordpro.Song, keys func(*chordpro.Song) []string, noneName,
 	return groups
 }
 
+// byCount trie des groupes par nombre de chansons décroissant, puis par nom ;
+// le groupe spécial (dernier, slug commençant par « _ ») reste en dernier.
+func byCount(groups []Group) {
+	n := len(groups)
+	if n > 0 && strings.HasPrefix(groups[n-1].Slug, "_") {
+		n--
+	}
+	sort.SliceStable(groups[:n], func(i, j int) bool {
+		if a, b := len(groups[i].Songs), len(groups[j].Songs); a != b {
+			return a > b
+		}
+		return Less(groups[i].Name, groups[j].Name)
+	})
+}
+
 // Len renvoie le nombre de chansons chargées.
 func (c *Catalog) Len() int {
 	c.mu.RLock()
@@ -314,7 +330,8 @@ func (c *Catalog) Song(id string) (*chordpro.Song, bool) {
 	return s, ok
 }
 
-// Artists renvoie les artistes triés, « Artiste inconnu » en dernier.
+// Artists renvoie les artistes, du plus fourni au moins fourni (à égalité,
+// par nom), « Artiste inconnu » en dernier.
 func (c *Catalog) Artists() []Group {
 	c.mu.RLock()
 	defer c.mu.RUnlock()

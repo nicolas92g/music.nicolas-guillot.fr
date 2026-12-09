@@ -75,7 +75,6 @@ type iaPage struct {
 	Link        string
 	Pasted      string
 	Instruction string
-	Melody      bool
 	Jobs        []ia.Snapshot
 	MaxPieces   int
 	MaxBytes    int
@@ -105,7 +104,7 @@ func (s *Server) handleIAForm(w http.ResponseWriter, r *http.Request) {
 	if id := r.URL.Query().Get("reprendre"); id != "" && p.Enabled {
 		if snap, ok := s.jobs.Get(s.owner(r), id); ok {
 			rt := snap.Retry
-			p.Link, p.Pasted, p.Instruction, p.Melody = rt.Link, rt.Pasted, rt.Instruction, rt.Melody
+			p.Link, p.Pasted, p.Instruction = rt.Link, rt.Pasted, rt.Instruction
 			if rt.Model != "" && s.iaModels.Allowed(rt.Model) {
 				p.Model = rt.Model
 			}
@@ -128,7 +127,6 @@ func (s *Server) iaError(w http.ResponseWriter, r *http.Request, status int, msg
 	p.Error = msg
 	if r.MultipartForm != nil || r.PostForm != nil {
 		p.Link, p.Pasted, p.Instruction = r.PostFormValue("lien"), r.PostFormValue("texte"), r.PostFormValue("consigne")
-		p.Melody = r.PostFormValue("melodie") == "1"
 		if m := r.PostFormValue("modele"); m != "" && s.iaModels.Allowed(m) {
 			p.Model = m
 		}
@@ -178,7 +176,6 @@ func (s *Server) handleIACreate(w http.ResponseWriter, r *http.Request) {
 		URL:         strings.TrimSpace(r.PostFormValue("lien")),
 		Pasted:      strings.TrimSpace(r.PostFormValue("texte")),
 		Instruction: strings.TrimSpace(r.PostFormValue("consigne")),
-		Melody:      r.PostFormValue("melodie") == "1",
 		Model:       strings.TrimSpace(r.PostFormValue("modele")),
 		Styles:      s.styleNames(),
 	}

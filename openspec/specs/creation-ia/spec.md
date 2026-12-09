@@ -28,7 +28,8 @@ Le système SHALL proposer à l'administrateur connecté une page « Créer avec
 ### Requirement: Sources d'une demande
 Une demande SHALL accepter, seules ou combinées :
 - des photos prises directement depuis la page avec l'appareil photo de l'appareil ;
-- des fichiers images, PDF, texte ou ChordPro ;
+- des fichiers images, PDF, texte ou ChordPro, choisis ou glissés sur la zone des photos ;
+- des captures d'écran collées depuis le presse-papiers (Ctrl+V, ou bouton « Coller une capture » quand le navigateur le permet) ;
 - un lien vers une page web ;
 - du texte collé ;
 - une consigne libre.
@@ -38,6 +39,14 @@ Plusieurs photos ou pages MUST pouvoir être ajoutées, retirées et réordonné
 #### Scenario: Plusieurs photos
 - **WHEN** l'administrateur prend trois photos des pages d'une partition depuis la page, puis place la troisième en premier
 - **THEN** les trois photos sont envoyées dans l'ordre affiché
+
+#### Scenario: Capture d'écran collée
+- **WHEN** l'administrateur fait une capture d'écran d'une partition sur son ordinateur, puis appuie sur Ctrl+V dans la page, hors d'un champ de texte
+- **THEN** la capture est ajoutée à la liste des photos, nommée « capture-1 », et sera envoyée comme une photo
+
+#### Scenario: Texte collé dans un champ
+- **WHEN** l'administrateur colle dans le champ « Texte collé » un passage copié d'une page web, qui contient du texte et une image
+- **THEN** le texte est collé dans le champ, et aucune image n'est ajoutée aux photos
 
 #### Scenario: Lien
 - **WHEN** l'administrateur saisit le lien d'une page web publique qui donne les accords et les paroles d'une chanson, et lance la création
@@ -78,15 +87,11 @@ Quand des couplets n'ont pas d'accords alors qu'un couplet en a, la partition pr
 - **THEN** la partition, ouverte dans l'éditeur, porte des accords sur les trois couplets, et les remarques indiquent que les couplets 2 et 3 ont été complétés
 
 ### Requirement: Solfège et mélodie
-Par défaut, l'agent SHALL reprendre les accords écrits sur la source, sans en déduire de la portée musicale. Quand l'option « Déduire les accords de la mélodie » est cochée, il MAY harmoniser la mélodie là où aucun accord n'est écrit. Les accords ainsi déduits MUST être signalés dans les remarques.
+L'agent SHALL reprendre les accords écrits sur la source. Il MUST NOT en déduire de la portée musicale : aucune option ne le permet.
 
-#### Scenario: Option désactivée
-- **WHEN** une partition photographiée porte une portée sans accords sur une partie et que l'option n'est pas cochée
+#### Scenario: Portée sans accords
+- **WHEN** une partition photographiée porte une portée sans accords sur une partie
 - **THEN** cette partie n'a pas d'accords, et les remarques le signalent
-
-#### Scenario: Option cochée
-- **WHEN** la même partition est envoyée avec l'option cochée
-- **THEN** cette partie reçoit des accords, et les remarques indiquent qu'ils ont été déduits de la mélodie
 
 ### Requirement: Recherches sur internet
 L'agent SHALL pouvoir consulter des pages web et faire des recherches sur internet. Il s'en sert pour compléter les métadonnées absentes de la source : artiste, tonalité, style, capo. Une information trouvée ainsi MUST être signalée dans les remarques avec sa source. Une information incertaine MUST être omise plutôt qu'inventée.
@@ -96,7 +101,7 @@ L'agent SHALL pouvoir consulter des pages web et faire des recherches sur intern
 - **THEN** l'agent recherche la chanson, renseigne l'artiste, et les remarques citent la page consultée
 
 ### Requirement: Source des accords
-Les accords SHALL venir uniquement des sources de la demande. Les recherches MUST NOT servir à trouver d'autres accords, ni à changer ceux des sources. Exception : si les sources n'ont aucun accord et que la mélodie ne permet pas d'en déduire, l'agent MAY les chercher sur internet ; les remarques MUST alors le dire, avec l'adresse de la page reprise.
+Les accords SHALL venir uniquement des sources de la demande. Les recherches MUST NOT servir à trouver d'autres accords, ni à changer ceux des sources. Exception : si les sources n'ont aucun accord, l'agent MAY les chercher sur internet ; les remarques MUST alors le dire, avec l'adresse de la page reprise.
 
 #### Scenario: Accords des sources conservés
 - **WHEN** la source donne des accords et que l'agent fait une recherche pour l'artiste

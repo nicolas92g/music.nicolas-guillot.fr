@@ -159,7 +159,7 @@ func TestIAMenuEtAcces(t *testing.T) {
 	body := e.do("GET", "/", cookie, nil).Body.String()
 	mustContain(t, body, `<a href="/ia">Créer avec l'IA</a>`)
 	page := e.do("GET", "/ia", cookie, nil).Body.String()
-	mustContain(t, page, `enctype="multipart/form-data"`, `capture="environment"`, `name="melodie"`, `name="lien"`, "OpenRouter",
+	mustContain(t, page, `enctype="multipart/form-data"`, `capture="environment"`, `name="lien"`, "OpenRouter",
 		`<option value="test/modele" data-note="Modèle choisi dans la configuration`, "(par défaut)", "Modèle gratuit — gratuit",
 		"DeepSeek V4.1 Flash — 0,05 $ / 0,48 $", "Arrêter l'IA")
 	// Les prix d'OpenRouter, lus en arrière-plan, remplacent ceux notés.
@@ -192,7 +192,7 @@ func TestIAParcoursComplet(t *testing.T) {
 	existing.ID = "moi/deja-la"
 	e.s.cat.Put(existing)
 	cookie, csrf := e.login()
-	rec := e.postIA(cookie, map[string]string{"csrf": csrf, "texte": "paroles collées", "consigne": "capo 2", "melodie": "1"},
+	rec := e.postIA(cookie, map[string]string{"csrf": csrf, "texte": "paroles collées", "consigne": "capo 2"},
 		[]piece{{"page2.png", png}, {"page1.jpg", jpeg}, {"accords.cho", "{title: X}\n[C]la"}}, true)
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("envoi : %d %s", rec.Code, rec.Body)
@@ -211,7 +211,7 @@ func TestIAParcoursComplet(t *testing.T) {
 	sent := f.bodies[0]
 	i1, i2, i3 := strings.Index(sent, "page2.png"), strings.Index(sent, "page1.jpg"), strings.Index(sent, "accords.cho")
 	if i1 < 0 || i2 < i1 || i3 < i2 || !strings.Contains(sent, "data:image/png;base64,") || !strings.Contains(sent, "capo 2") ||
-		!strings.Contains(sent, "Option activée") || !strings.Contains(sent, `"model":"test/modele"`) {
+		!strings.Contains(sent, `"model":"test/modele"`) {
 		t.Errorf("requête au modèle : %.600s", sent)
 	}
 	if !strings.Contains(sent, "Styles déjà utilisés sur le site : « Ballade »") {
@@ -345,8 +345,8 @@ func TestIADemandesRefusees(t *testing.T) {
 		}
 	}
 	// Sans JavaScript : le formulaire revient avec le message et les champs.
-	rec := e.postIA(cookie, map[string]string{"csrf": csrf, "consigne": "ma consigne", "melodie": "1"}, nil, false)
-	mustContain(t, rec.Body.String(), "Ajoutez au moins une source", ">ma consigne</textarea>", `value="1" checked`)
+	rec := e.postIA(cookie, map[string]string{"csrf": csrf, "consigne": "ma consigne"}, nil, false)
+	mustContain(t, rec.Body.String(), "Ajoutez au moins une source", ">ma consigne</textarea>")
 }
 
 func TestIAErreurDuService(t *testing.T) {

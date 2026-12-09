@@ -1,0 +1,97 @@
+package web
+
+import (
+	"math/rand/v2"
+	"net/http"
+	"sort"
+
+	"partitions/internal/catalog"
+	"partitions/internal/chordpro"
+)
+
+// Page d'accueil : en tête, une sélection tirée au hasard à chaque visite
+// (chansons, artistes), les styles et un lien « chanson au hasard » ; puis la
+// liste complète des chansons, favorites en tête.
+
+const (
+	homeSongs       = 6  // chansons tirées au hasard
+	homeArtists     = 6  // artistes tirés au hasard
+	homeArtistSongs = 3  // chansons citées par artiste
+	homeStyles      = 12 // styles affichés, les plus fournis
+)
+
+type homeArtist struct {
+	catalog.Group
+	Picks []*chordpro.Song // quelques chansons de l'artiste, au hasard
+}
+
+type songsPage struct {
+	Layout
+	Title   string
+	Songs   []*chordpro.Song // toutes, favorites en tête
+	Picks   []*chordpro.Song // sélection au hasard
+	Artists []homeArtist
+	Styles  []catalog.Group
+	// Totaux (artistes et styles réels, sans « Artiste inconnu » ni « Sans style »).
+	NArtists, NStyles int
+	MoreArtists       bool // tous les artistes ne sont pas affichés
+	MoreStyles        bool
+}
+
+// pick tire au plus n éléments distincts de list, dans un ordre aléatoire.
+func pick[T any](list []T, n int) []T {
+	idx := rand.Perm(len(list))
+	if len(idx) > n {
+		idx = idx[:n]
+	}
+	out := make([]T, len(idx))
+	for i, j := range idx {
+		out[i] = list[j]
+	}
+	return out
+}
+
+// realGroups retire le groupe spécial (« Artiste inconnu », « Sans style »).
+func realGroups(groups []catalog.Group) []catalog.Group {
+	out := groups[:0:0]
+	for _, g := range groups {
+		if g.Slug != catalog.UnknownArtistSlug && g.Slug != catalog.NoStyleSlug {
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
+func (s *Server) handleSongs(w http.ResponseWriter, r *http.Request) {
+	p := &songsPage{Title: "Chansons", Songs: s.cat.Songs()}
+	p.Picks = pick(p.Songs, homeSongs)
+	artists := realGroups(s.cat.Artists())
+	p.NArtists, p.MoreArtists = len(artists), len(artists) > homeArtists
+	chosen := pick(artists, homeArtists)
+	// Tirés au hasard, affichés du plus fourni au moins fourni.
+	sort.SliceStable(chosen, func(i, j int) bool { return len(chosen[i].Songs) > len(chosen[j].Songs) })
+	for _, g := range chosen {
+		p.Artists = append(p.Artists, homeArtist{Group: g, Picks: pick(g.Songs, homeArtistSongs)})
+	}
+	styles := realGroups(s.cat.Styles())
+	p.NStyles, p.MoreStyles = len(styles), len(styles) > homeStyles
+	sort.SliceStable(styles, func(i, j int) bool { return len(styles[i].Songs) > len(styles[j].Songs) })
+	if len(styles) > homeStyles {
+		styles = styles[:homeStyles]
+	}
+	p.Styles = styles
+	// La sélection change à chaque visite : pas de copie en cache.
+	w.Header().Set("Cache-Control", "no-store")
+	s.render(w, r, http.StatusOK, "songs.html", p)
+}
+
+// handleRandom ouvre une chanson tirée au hasard.
+func (s *Server) handleRandom(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	songs := s.cat.Songs()
+	if len(songs) == 0 {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+	http.Redirect(w, r, "/"+songs[rand.IntN(len(songs))].ID, http.StatusSeeOther)
+}

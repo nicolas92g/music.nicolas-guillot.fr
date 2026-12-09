@@ -6,7 +6,8 @@ Petit site web pour consulter des partitions de guitare (paroles + accords). Il 
 - Transposition par demi-tons dans le navigateur, avec le capo affiché à titre informatif
 - Accords affichés au choix en notation française (Do, Ré, Mi…) ou américaine (C, D, E…)
 - Taille de la partition réglable (A− / A+, de 60 % à 160 %, mémorisée), police plus compacte sur téléphone
-- Navigation par artiste et par style
+- Accueil avec une sélection au hasard (chansons, artistes), les styles et un bouton « Une chanson au hasard » (`/hasard`), puis la liste complète
+- Navigation par artiste (les plus fournis en tête) et par style
 - Création, modification et suppression des partitions depuis le site, réservées à l'administrateur
 - Séance de défilement partagé : une personne fait défiler la partition sur son téléphone, celui du guitariste suit
 
@@ -108,9 +109,9 @@ La page « Créer avec l'IA » (menu de l'administrateur) tire une partition de 
 - l'artiste, le style ou la tonalité absents sont cherchés sur internet, avec leurs sources ;
 - le style est choisi en priorité parmi ceux déjà utilisés sur le site (même orthographe) ;
 - les accords viennent uniquement des sources : les recherches ne servent jamais à en trouver d'autres, sauf si les sources n'en contiennent aucun ; les remarques le disent alors, avec la page reprise ;
-- la case « Déduire les accords de la mélodie » autorise l'harmonisation d'une portée sans accords (désactivée par défaut).
+- aucun accord n'est déduit d'une portée musicale : une partie sans accord écrit reste sans accords, et les remarques le signalent.
 
-Les photos sont réduites dans le navigateur (2000 pixels, JPEG) et envoyées dans l'ordre de la liste (▲▼ pour réordonner, ✕ pour retirer). La génération tourne en arrière-plan, 8 minutes au plus. La page affiche les étapes (lectures, recherches), le nombre de jetons consommés et le coût, mis à jour après chaque appel au modèle. Si l'IA part dans une mauvaise direction, **« Arrêter l'IA »** l'interrompt : le formulaire reste rempli (photos comprises), il suffit de préciser la consigne et de relancer ; sans JavaScript, « Préciser la consigne et relancer » reprend les champs de texte. À la fin, la partition s'ouvre dans l'éditeur, avec les remarques de l'IA, les sources consultées et le coût. **Rien n'est enregistré avant « Enregistrer »**. Les générations récentes de la session restent accessibles une heure depuis la page.
+Sur ordinateur, une capture d'écran se colle directement dans la page avec **Ctrl+V** (⌘V sur Mac), hors d'un champ de texte, ou avec le bouton « Coller une capture » quand le navigateur l'autorise ; des fichiers peuvent aussi être glissés sur la zone des photos. Les photos sont réduites dans le navigateur (2000 pixels, JPEG) et envoyées dans l'ordre de la liste (▲▼ pour réordonner, ✕ pour retirer). La génération tourne en arrière-plan, 8 minutes au plus. La page affiche les étapes (lectures, recherches), le nombre de jetons consommés et le coût, mis à jour après chaque appel au modèle. Si l'IA part dans une mauvaise direction, **« Arrêter l'IA »** l'interrompt : le formulaire reste rempli (photos comprises), il suffit de préciser la consigne et de relancer ; sans JavaScript, « Préciser la consigne et relancer » reprend les champs de texte. À la fin, la partition s'ouvre dans l'éditeur, avec les remarques de l'IA, les sources consultées et le coût. **Rien n'est enregistré avant « Enregistrer »**. Les générations récentes de la session restent accessibles une heure depuis la page.
 
 **Modèle** : une liste déroulante propose un modèle gratuit et quelques modèles bon marché, retenus après essai sur une partition photographiée, avec leur prix par million de jetons (lus / produits). Les prix sont relus chez OpenRouter toutes les 12 heures. Le dernier modèle choisi est mémorisé dans le navigateur ; seuls les modèles de la liste sont acceptés par le serveur.
 

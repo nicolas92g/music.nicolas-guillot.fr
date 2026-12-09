@@ -1,5 +1,6 @@
 // Page « Créer avec l'IA » : photos et fichiers en liste ordonnée (vignettes,
-// ▲▼ pour réordonner, ✕ pour retirer), réduction des photos dans le
+// ▲▼ pour réordonner, ✕ pour retirer), captures d'écran collées (Ctrl+V ou
+// bouton « Coller ») ou fichiers glissés, réduction des photos dans le
 // navigateur, envoi en arrière-plan puis suivi des étapes de la génération.
 // Le formulaire n'est jamais vidé : après une erreur, ou après avoir arrêté
 // l'IA partie dans une mauvaise direction, il suffit de préciser la consigne
@@ -159,6 +160,65 @@ function init(form) {
     });
   }
 
+  // --- Captures d'écran collées et fichiers glissés (ordinateur) ---
+
+  let pasted = 0;
+  // Une image du presse-papiers n'a pas de vrai nom (« image.png ») : on la
+  // numérote pour la reconnaître dans la liste.
+  const named = (file) => {
+    if (!file.type.startsWith("image/")) return file;
+    const ext = (file.type.split("/")[1] || "png").replace("jpeg", "jpg");
+    return new File([file], `capture-${++pasted}.${ext}`, { type: file.type });
+  };
+  const textField = (el) => el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && el.type !== "file");
+
+  document.addEventListener("paste", (event) => {
+    if (job) return;
+    const data = event.clipboardData;
+    const files = [...(data?.files || [])].filter((f) => kindOf(f) !== "text" || f.name);
+    if (files.length === 0) return;
+    // Dans un champ de texte, du texte copié (avec son image, depuis une page
+    // web par exemple) est collé comme texte, normalement.
+    if (textField(event.target) && data.getData("text/plain").trim()) return;
+    event.preventDefault();
+    add(files.map(named));
+  });
+
+  const pasteBtn = form.querySelector(".ia-paste");
+  if (pasteBtn && navigator.clipboard?.read) {
+    pasteBtn.hidden = false;
+    pasteBtn.addEventListener("click", async () => {
+      clearError();
+      try {
+        const files = [];
+        for (const item of await navigator.clipboard.read()) {
+          const type = item.types.find((t) => t.startsWith("image/"));
+          if (type) files.push(new File([await item.getType(type)], "image", { type }));
+        }
+        if (files.length === 0) return showError("Le presse-papiers ne contient pas d'image : faites une capture d'écran, puis réessayez.");
+        add(files.map(named));
+      } catch {
+        showError("Le navigateur refuse l'accès au presse-papiers : collez la capture avec Ctrl+V (⌘V sur Mac).");
+      }
+    });
+  }
+
+  const drop = form.querySelector(".ia-pieces");
+  drop.addEventListener("dragover", (event) => {
+    if (!event.dataTransfer?.types.includes("Files")) return;
+    event.preventDefault();
+    drop.classList.add("ia-drop");
+  });
+  drop.addEventListener("dragleave", (event) => {
+    if (!drop.contains(event.relatedTarget)) drop.classList.remove("ia-drop");
+  });
+  drop.addEventListener("drop", (event) => {
+    drop.classList.remove("ia-drop");
+    if (!event.dataTransfer?.files.length) return;
+    event.preventDefault();
+    add([...event.dataTransfer.files]);
+  });
+
   // --- Modèle ---
 
   if (model) {
@@ -202,7 +262,6 @@ function init(form) {
     data.append("csrf", csrf);
     for (const name of ["lien", "texte", "consigne"]) data.append(name, form.elements[name].value);
     if (model) data.append("modele", model.value);
-    if (form.elements.melodie.checked) data.append("melodie", "1");
     for (const p of pieces) data.append("pieces", p.blob, p.name);
 
     busy(true);

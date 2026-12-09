@@ -79,7 +79,6 @@ type Snapshot struct {
 // précisions (les photos et fichiers ne sont pas conservés).
 type Retry struct {
 	Link, Pasted, Instruction, Model string
-	Melody                           bool
 	Pieces                           int // photos et fichiers, à rajouter
 }
 
@@ -142,7 +141,7 @@ func (js *Jobs) Start(owner string, req Request, label string) (string, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), js.timeout)
 	j := &job{id: newID(), owner: owner, label: label, pieces: len(req.Sources), started: js.now(), state: StateRunning, cancel: cancel,
-		model: req.Model, retry: Retry{Link: req.URL, Pasted: req.Pasted, Instruction: req.Instruction, Model: req.Model, Melody: req.Melody, Pieces: len(req.Sources)}}
+		model: req.Model, retry: Retry{Link: req.URL, Pasted: req.Pasted, Instruction: req.Instruction, Model: req.Model, Pieces: len(req.Sources)}}
 	js.jobs[j.id] = j
 	js.mu.Unlock()
 

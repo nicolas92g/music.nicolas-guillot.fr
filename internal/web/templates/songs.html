@@ -1,5 +1,56 @@
 {{define "content"}}
+{{- if .Songs}}
+<section class="home-hero">
+  <h1>Chansons</h1>
+  <p class="home-stats">{{len .Songs}} chanson{{if gt (len .Songs) 1}}s{{end}}
+    {{- if .NArtists}} · <a href="/artistes">{{.NArtists}} artiste{{if gt .NArtists 1}}s{{end}}</a>{{end}}
+    {{- if .NStyles}} · <a href="/styles">{{.NStyles}} style{{if gt .NStyles 1}}s{{end}}</a>{{end}}</p>
+  <p class="home-actions"><a class="home-dice" href="/hasard">🎲 Une chanson au hasard</a> <a class="home-all" href="#toutes">Toutes les chansons ↓</a></p>
+</section>
+
+<section class="home-section" aria-labelledby="h-hasard">
+  <div class="home-head"><h2 id="h-hasard">Au hasard</h2><a class="home-more" href="/">↻ Autres suggestions</a></div>
+  <ul class="home-cards">
+  {{- range .Picks}}
+    <li><a href="/{{.ID}}"><span class="t">{{.Title}}</span>{{if .Artist}}<span class="a">{{.Artist}}</span>{{end}}
+      {{- if or .Styles .Key}}<span class="m">{{range $i, $s := .Styles}}{{if $i}}, {{end}}{{$s}}{{end}}{{if and .Styles .Key}} · {{end}}{{with .Key}}en {{.}}{{end}}</span>{{end}}</a></li>
+  {{- end}}
+  </ul>
+</section>
+
+{{- if .Artists}}
+<section class="home-section" aria-labelledby="h-artistes">
+  <div class="home-head"><h2 id="h-artistes">Artistes</h2>{{if .MoreArtists}}<a class="home-more" href="/artistes">Tous les artistes →</a>{{end}}</div>
+  <ul class="home-artists">
+  {{- range .Artists}}
+    <li>
+      <a class="name" href="/artiste/{{.Slug}}">{{.Name}}</a> <span class="n">{{len .Songs}} chanson{{if gt (len .Songs) 1}}s{{end}}</span>
+      <ul>{{range .Picks}}<li><a href="/{{.ID}}">{{.Title}}</a></li>{{end}}</ul>
+    </li>
+  {{- end}}
+  </ul>
+</section>
+{{- end}}
+
+{{- if .Styles}}
+<section class="home-section" aria-labelledby="h-styles">
+  <div class="home-head"><h2 id="h-styles">Styles</h2>{{if .MoreStyles}}<a class="home-more" href="/styles">Tous les styles →</a>{{end}}</div>
+  <ul class="home-chips">
+  {{- range .Styles}}
+    <li><a href="/style/{{.Slug}}">{{.Name}} <span class="n">{{len .Songs}}</span></a></li>
+  {{- end}}
+  </ul>
+</section>
+{{- end}}
+
+<section class="home-section" aria-labelledby="toutes">
+  <h2 id="toutes">Toutes les chansons</h2>
+  <p class="browse">Favorites en tête. Parcourir aussi par <a href="/artistes">artiste</a> ou par <a href="/styles">style</a>.</p>
+  {{template "songlist" (.List .Songs)}}
+</section>
+{{- else}}
 <h1>Chansons</h1>
 <p class="browse">Parcourir par <a href="/artistes">artiste</a> ou par <a href="/styles">style</a>.</p>
 {{template "songlist" (.List .Songs)}}
+{{- end}}
 {{end}}

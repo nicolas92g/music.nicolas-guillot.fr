@@ -7,11 +7,28 @@ Permet de retrouver une chanson parmi toutes celles du site : par la liste compl
 ## Requirements
 
 ### Requirement: Page d'accueil
-La page d'accueil (`/`) SHALL donner accès à la liste de toutes les chansons, à la liste des artistes et à la liste des styles.
+La page d'accueil (`/`) SHALL donner accès à la liste de toutes les chansons, à la liste des artistes et à la liste des styles. Quand le site a des chansons, elle MUST d'abord présenter, dans cet ordre :
+- le nombre de chansons, d'artistes et de styles, avec un bouton « Une chanson au hasard » ;
+- « Au hasard » : 6 chansons tirées au hasard à chaque visite, avec titre, artiste, styles et tonalité, et un lien « Autres suggestions » qui recharge la page ;
+- « Artistes » : 6 artistes au plus tirés au hasard, affichés du plus fourni au moins fourni, chacun avec son nombre de chansons et 3 de ses chansons tirées au hasard ;
+- « Styles » : les 12 styles les plus fournis, avec leur nombre de chansons.
+
+La liste complète des chansons suit, sous « Toutes les chansons ». « Artiste inconnu » et « Sans style » ne sont ni comptés ni proposés. La page MUST NOT être gardée en cache, pour que la sélection change à chaque visite.
 
 #### Scenario: Accès aux regroupements
 - **WHEN** un visiteur ouvre `/`
-- **THEN** il voit la liste des chansons et des liens vers les listes des artistes et des styles
+- **THEN** il voit la sélection au hasard, la liste des chansons et des liens vers les listes des artistes et des styles
+
+#### Scenario: Nouvelle sélection
+- **WHEN** le site contient 10 chansons et que le visiteur clique « Autres suggestions »
+- **THEN** la page affiche 6 chansons tirées de nouveau au hasard
+
+### Requirement: Chanson au hasard
+L'adresse `/hasard` SHALL rediriger vers une chanson tirée au hasard, sans mise en cache. Sans aucune chanson, elle MUST rediriger vers l'accueil.
+
+#### Scenario: Bouton de l'accueil
+- **WHEN** un visiteur clique « Une chanson au hasard »
+- **THEN** la page d'une chanson du site s'ouvre
 
 ### Requirement: Liste de toutes les chansons
 Le système SHALL lister toutes les chansons chargées : d'abord les chansons favorites, puis les autres, chaque groupe trié par titre dans l'ordre alphabétique sans tenir compte de la casse ni des accents. Chaque entrée MUST afficher le titre, l'artiste s'il existe, et mener à la page de la chanson.
@@ -25,7 +42,11 @@ Le système SHALL lister toutes les chansons chargées : d'abord les chansons fa
 - **THEN** elles sont listées dans l'ordre « Été indien », « Avril », « ballade »
 
 ### Requirement: Navigation par artiste
-Le système SHALL proposer une page listant tous les artistes, triés alphabétiquement, avec pour chacun le nombre de chansons. Chaque artiste MUST mener à une page listant ses chansons, les favorites en tête, chaque groupe trié par titre.
+Le système SHALL proposer une page listant tous les artistes, du plus grand nombre de chansons au plus petit (à égalité, par ordre alphabétique), avec pour chacun le nombre de chansons. « Artiste inconnu » MUST rester en dernier. Chaque artiste MUST mener à une page listant ses chansons, les favorites en tête, chaque groupe trié par titre.
+
+#### Scenario: Artistes les plus fournis en tête
+- **WHEN** « Zoé » a 2 chansons, « Bob » et « Ana » 1 chacun, et 3 chansons n'ont pas d'artiste
+- **THEN** la liste des artistes est « Zoé », « Ana », « Bob », « Artiste inconnu »
 
 #### Scenario: Chansons d'un artiste
 - **WHEN** deux chansons déclarent `{artist: Moi}`

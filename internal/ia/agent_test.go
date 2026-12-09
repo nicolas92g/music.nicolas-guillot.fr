@@ -107,7 +107,7 @@ func TestAgentLienRechercheEtPartition(t *testing.T) {
 	}
 	// Premier appel : consignes, page lue par le serveur, consigne, outils.
 	first, _ := json.Marshal(f.requests[0])
-	for _, want := range []string{"[Ebmaj7]Il était une [D4]fois", "mets un capo 2", "rendre_partition", "Option désactivée"} {
+	for _, want := range []string{"[Ebmaj7]Il était une [D4]fois", "mets un capo 2", "rendre_partition", "ne déduis jamais d'accords de la mélodie"} {
 		if !strings.Contains(string(first), want) {
 			t.Errorf("premier appel sans %q", want)
 		}
@@ -173,7 +173,7 @@ func TestAgentReponseEnTexte(t *testing.T) {
 func TestAgentPhotosPDFetOption(t *testing.T) {
 	f := newFakeRouter(t, call("rendre_partition", map[string]any{"chordpro": valide, "remarques": []string{}}, 0))
 	var steps []string
-	_, err := f.agent(nil).Run(context.Background(), Request{Melody: true, Styles: []string{"Variété", " musique  médiévale "}, Sources: []Source{
+	_, err := f.agent(nil).Run(context.Background(), Request{Styles: []string{"Variété", " musique  médiévale "}, Sources: []Source{
 		{Name: "page1.jpg", MIME: "image/jpeg", Data: []byte{1, 2}},
 		{Name: "page2.jpg", MIME: "image/jpeg", Data: []byte{3}},
 		{Name: "doc.pdf", MIME: "application/pdf", Data: []byte("%PDF")},
@@ -185,7 +185,7 @@ func TestAgentPhotosPDFetOption(t *testing.T) {
 	b, _ := json.Marshal(f.requests[0])
 	s := string(b)
 	i1, i2, i3 := strings.Index(s, "data:image/jpeg;base64,AQI="), strings.Index(s, "data:image/jpeg;base64,Aw=="), strings.Index(s, "data:application/pdf;base64,JVBERg==")
-	if i1 < 0 || i2 < i1 || i3 < i2 || !strings.Contains(s, "Il était une fois") || !strings.Contains(s, "Option activée") {
+	if i1 < 0 || i2 < i1 || i3 < i2 || !strings.Contains(s, "Il était une fois") || !strings.Contains(s, "ne déduis jamais d'accords de la mélodie") {
 		t.Errorf("sources mal transmises : %s", truncateRunes(s, 2000))
 	}
 	if !strings.Contains(s, "Styles déjà utilisés sur le site : « Variété », « musique médiévale ». Choisis le ou les styles en priorité dans cette liste") {

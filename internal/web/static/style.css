@@ -128,6 +128,37 @@ form button.danger { border-color: #c0392b; color: #c0392b; }
 h1 { font-size: 1.6rem; line-height: 1.25; margin: .5rem 0 .25rem; }
 h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 .35rem; }
 
+/* --- Page d'accueil -------------------------------------------------------- */
+
+.home-hero { margin: .25rem 0 1.25rem; }
+.home-stats { color: var(--muted); margin: .1rem 0 .75rem; }
+.home-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; margin: 0; }
+.home-dice { display: inline-block; padding: .55rem 1.1rem; border-radius: 999px; background: var(--accent); color: var(--bg); font-weight: 600; }
+.home-dice:hover { text-decoration: none; filter: brightness(1.08); }
+.home-section { margin: 1.5rem 0; }
+.home-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.home-more { font-size: .9rem; white-space: nowrap; }
+ul.home-cards, ul.home-artists, ul.home-chips { list-style: none; padding: 0; margin: .5rem 0 0; }
+ul.home-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); gap: .6rem; }
+ul.home-cards a { display: flex; flex-direction: column; gap: .15rem; height: 100%; box-sizing: border-box; padding: .7rem .8rem;
+  border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; background: var(--chorus-bg); color: var(--fg); }
+ul.home-cards a:hover { text-decoration: none; border-color: var(--accent); }
+ul.home-cards .t { font-weight: 600; line-height: 1.3; }
+ul.home-cards .a { color: var(--muted); font-size: .9rem; }
+ul.home-cards .m { color: var(--accent); font-size: .8rem; margin-top: auto; padding-top: .25rem; }
+ul.home-artists { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .6rem; }
+ul.home-artists > li { padding: .7rem .8rem; border: 1px solid var(--line); border-radius: 8px; }
+ul.home-artists .name { font-weight: 600; color: var(--fg); }
+ul.home-artists .n { color: var(--muted); font-size: .85rem; white-space: nowrap; }
+ul.home-artists ul { list-style: none; padding: 0; margin: .35rem 0 0; font-size: .9rem; }
+ul.home-artists ul li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ul.home-artists ul li::before { content: "♪ "; color: var(--accent); }
+ul.home-chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+ul.home-chips a { display: inline-block; padding: .35rem .8rem; border: 1px solid var(--line); border-radius: 999px; color: var(--fg); }
+ul.home-chips a:hover { text-decoration: none; border-color: var(--accent); }
+ul.home-chips .n { color: var(--muted); font-size: .85rem; margin-left: .2rem; }
+.home-section .browse { margin: .1rem 0 0; font-size: .9rem; }
+
 /* --- Listes --------------------------------------------------------------- */
 
 .browse, .kind, .empty { color: var(--muted); }
@@ -492,7 +523,7 @@ form.editor .actions-top {
 .ia-lead { color: var(--muted); margin-top: -.25rem; }
 .ia-off pre { overflow-x: auto; padding: .5rem .75rem; background: var(--accent-soft); border-radius: 4px; }
 form.ia-form { display: flex; flex-direction: column; gap: .5rem; }
-form.ia-form > label:not(.ia-check) { font-size: .85rem; color: var(--muted); margin-top: .35rem; }
+form.ia-form > label { font-size: .85rem; color: var(--muted); margin-top: .35rem; }
 form.ia-form input[type=url], form.ia-form textarea, form.ia-form select {
   font: inherit; width: 100%; box-sizing: border-box; background: var(--bg); color: var(--fg);
   padding: .55rem .6rem; border: 1px solid var(--line); border-radius: 6px; min-height: 2.75rem;
@@ -522,8 +553,21 @@ form:not(.ia-js) .ia-btn input { max-width: 100%; }
 form.ia-form .ia-tools button { width: 2.5rem; height: 2.5rem; padding: 0; border-radius: 6px; font-size: .95rem; line-height: 1; }
 form.ia-form .ia-tools button:disabled { opacity: .35; cursor: default; }
 .ia-hint { font-size: .85rem; color: var(--muted); margin: .5rem 0 0; }
-.ia-check { display: flex; align-items: flex-start; gap: .5rem; margin: .5rem 0; cursor: pointer; }
-.ia-check input { width: 1.25rem; height: 1.25rem; margin: .1rem 0 0; flex: 0 0 auto; accent-color: var(--accent); }
+.ia-hint kbd { font: inherit; font-size: .8rem; padding: 0 .3rem; border: 1px solid var(--line); border-radius: 4px; }
+/* Collage et glisser-déposer : seulement avec JavaScript, avec une souris ou
+   sur grand écran (le bouton « Coller » reste caché si le navigateur ne lit
+   pas le presse-papiers). Le collage par Ctrl+V marche partout. */
+.ia-desktop, form.ia-form .ia-paste { display: none; }
+@media (any-pointer: fine), (min-width: 48rem) {
+  form.ia-js .ia-desktop { display: block; }
+  form.ia-js .ia-paste:not([hidden]) { display: flex; }
+}
+/* Le bouton « Coller » prend l'allure des champs fichier (plus spécifique que
+   le style général des boutons de formulaire). */
+form.ia-form.ia-js button.ia-btn { background: none; font: inherit; font-weight: 600; border: 1px solid var(--accent); border-radius: 8px; color: var(--accent); padding: .25rem .5rem; }
+form.ia-form.ia-js button.ia-btn:hover, form.ia-form.ia-js button.ia-btn:focus-visible { background: var(--accent-soft); }
+form.ia-form button.ia-btn[hidden] { display: none; }
+.ia-pieces.ia-drop { border-color: var(--accent); background: var(--accent-soft); }
 .ia-go { display: flex; gap: .75rem; flex-wrap: wrap; }
 form.ia-form .ia-go button { min-height: 3rem; padding: .5rem 1.25rem; font-weight: 600; border-radius: 8px; }
 form.ia-form .ia-go button.primary { flex: 1 1 12rem; background: var(--accent); border-color: var(--accent); color: #fff; }

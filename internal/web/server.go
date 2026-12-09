@@ -104,6 +104,7 @@ func New(cat *catalog.Catalog, log *slog.Logger, opts Options) (*Server, error) 
 	s.mux.Handle("GET /static/", staticCache(version, files))
 
 	s.mux.HandleFunc("GET /{$}", s.handleSongs)
+	s.mux.HandleFunc("GET /hasard", s.handleRandom)
 	s.mux.HandleFunc("GET /chanson/{id}", s.handleOldSongURL)
 	s.mux.HandleFunc("GET /artistes", s.handleGroups("Artistes", "artiste", cat.Artists))
 	s.mux.HandleFunc("GET /artiste/{slug}", s.handleGroup("artiste", cat.Artist))
@@ -253,16 +254,6 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, status int, page
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	_, _ = buf.WriteTo(w)
-}
-
-type songsPage struct {
-	Layout
-	Title string
-	Songs []*chordpro.Song
-}
-
-func (s *Server) handleSongs(w http.ResponseWriter, r *http.Request) {
-	s.render(w, r, http.StatusOK, "songs.html", &songsPage{Title: "Chansons", Songs: s.cat.Songs()})
 }
 
 // songID renvoie l'identifiant « artiste/titre » d'une adresse de chanson.
