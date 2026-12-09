@@ -255,7 +255,17 @@ function init(form) {
         updateDirty();
       } });
     key.classList.toggle("ve-invalid", m.key !== "" && parseKey(m.key) === null);
-    const fav = h("input", { type: "checkbox", checked: m.favorite, onchange: () => { m.favorite = fav.checked; updateDirty(); } });
+    // Favori et retrait s'excluent : cocher l'un décoche l'autre.
+    const fav = h("input", { type: "checkbox", checked: m.favorite, onchange: () => {
+      m.favorite = fav.checked;
+      if (fav.checked) { m.retired = false; retired.checked = false; }
+      updateDirty();
+    } });
+    const retired = h("input", { type: "checkbox", checked: m.retired, onchange: () => {
+      m.retired = retired.checked;
+      if (retired.checked) { m.favorite = false; fav.checked = false; }
+      updateDirty();
+    } });
     meta.replaceChildren(
       h("legend", {}, "Chanson"),
       field("Titre", title),
@@ -263,6 +273,7 @@ function init(form) {
       h("div", { class: "ve-field" }, h("span", { id: "ve-styles-label" }, "Styles"), styles),
       h("div", { class: "ve-pair" }, field("Capo", capo), field("Tonalité", key)),
       h("label", { class: "ve-check" }, fav, " Favori"),
+      h("label", { class: "ve-check", title: "Jamais proposée au hasard, en fin de liste" }, retired, " En retrait"),
     );
 
     const chorusBox = h("input", { type: "checkbox", checked: m.syncChorus, onchange: () => toggleChorusSync(chorusBox) });

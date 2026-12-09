@@ -14,6 +14,9 @@ type Song struct {
 	Blocks []Block  // contenu, dans l'ordre du fichier
 
 	Favorite bool // marquée par {meta: favori}
+	// En retrait, marquée par {meta: retrait} : jamais proposée au hasard,
+	// en fin de liste. Toujours faux pour une favorite.
+	Retired bool
 }
 
 // BlockKind distingue les sections de paroles des grilles d'accords.

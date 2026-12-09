@@ -123,7 +123,7 @@ func TestFavoriEnArrierePlan(t *testing.T) {
 	r.AddCookie(&http.Cookie{Name: sessionCookie, Value: cookie})
 	rec := httptest.NewRecorder()
 	e.s.ServeHTTP(rec, r)
-	if rec.Code != 200 || rec.Body.String() != `{"favori":true}` || rec.Header().Get("Content-Type") != "application/json" {
+	if rec.Code != 200 || rec.Body.String() != `{"favori":true,"retrait":false}` || rec.Header().Get("Content-Type") != "application/json" {
 		t.Errorf("réponse : %d %q %q", rec.Code, rec.Body, rec.Header().Get("Content-Type"))
 	}
 	if !strings.Contains(e.file("avril.cho"), "{meta: favori}") {
@@ -147,5 +147,60 @@ func TestEtoileADroiteEtScriptAdmin(t *testing.T) {
 	}
 	if _, visitor := get(t, e.s, "/"); strings.Contains(visitor, "favorite.js") {
 		t.Error("le script ne doit être chargé que pour l'administrateur")
+	}
+}
+
+func TestMiseEnRetrait(t *testing.T) {
+	e := newEditEnv(t, map[string]string{
+		"avril.cho":      "{title: Avril}\n{artist: Moi}\n",
+		"ballade.cho":    "{title: ballade}\n{artist: Moi}\n{meta: favori}\n",
+		"ete-indien.cho": "{title: Été indien}\n{artist: Moi}\n",
+	})
+	cookie, csrf := e.login()
+	mustContain(t, e.do("GET", "/", cookie, nil).Body.String(), `action="/moi/avril/retrait"`, `aria-label="Mettre en retrait"`)
+
+	// Sans JavaScript : redirection vers la page d'origine.
+	rec := e.do("POST", "/moi/avril/retrait", cookie, url.Values{"csrf": {csrf}, "retrait": {"1"}, "retour": {"/#c-moi/avril"}})
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/#c-moi/avril" || e.file("avril.cho") != "{title: Avril}\n{meta: retrait}\n{artist: Moi}\n" {
+		t.Fatalf("mise en retrait : %d %q, fichier %q", rec.Code, rec.Header().Get("Location"), e.file("avril.cho"))
+	}
+	// En arrière-plan, sur une favorite : le favori est retiré.
+	r := httptest.NewRequest("POST", "/moi/ballade/retrait", strings.NewReader(url.Values{"csrf": {csrf}, "retrait": {"1"}}.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Header.Set("Accept", "application/json")
+	r.AddCookie(&http.Cookie{Name: sessionCookie, Value: cookie})
+	rec = httptest.NewRecorder()
+	e.s.ServeHTTP(rec, r)
+	if rec.Body.String() != `{"favori":false,"retrait":true}` || strings.Contains(e.file("ballade.cho"), "favori") {
+		t.Errorf("retrait d'une favorite : %q, fichier %q", rec.Body, e.file("ballade.cho"))
+	}
+
+	// Listes : en fin, repliées sous « En retrait » ; jamais tirées au hasard.
+	home := e.do("GET", "/", cookie, nil).Body.String()
+	mustContain(t, home, `<summary>En retrait <span class="n">(2)</span></summary>`, `aria-label="Sortir du retrait"`)
+	if got := order(home); strings.Join(got, ",") != "ete-indien,avril,ballade" {
+		t.Errorf("ordre : %v", got)
+	}
+	_, picks, _ := strings.Cut(home, `id="h-hasard"`)
+	picks, _, _ = strings.Cut(picks, `id="toutes"`)
+	if strings.Contains(picks, "/moi/avril") || strings.Contains(picks, "/moi/ballade") || !strings.Contains(picks, "/moi/ete-indien") {
+		t.Errorf("chanson en retrait proposée sur l'accueil : %s", picks)
+	}
+	for range 20 {
+		rec := e.do("GET", "/hasard", "", nil)
+		if loc := rec.Header().Get("Location"); loc != "/moi/ete-indien" {
+			t.Fatalf("hasard : %q", loc)
+		}
+	}
+	_, artist := get(t, e.s, "/artiste/moi")
+	mustContain(t, artist, `<details class="retired-list">`)
+	// Les visiteurs ne voient pas la flèche.
+	if strings.Contains(artist, "retrait-form") {
+		t.Error("flèche de retrait visible pour un visiteur")
+	}
+	// Sortie du retrait.
+	e.do("POST", "/moi/avril/retrait", cookie, url.Values{"csrf": {csrf}, "retrait": {"0"}})
+	if strings.Contains(e.file("avril.cho"), "retrait") {
+		t.Errorf("sortie du retrait : %q", e.file("avril.cho"))
 	}
 }

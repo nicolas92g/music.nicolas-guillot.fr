@@ -104,7 +104,9 @@ func (p *parser) directive(name, value string) {
 		case k == "style" && v != "":
 			s.addStyle(v)
 		case k == FavoriteMeta:
-			s.Favorite = true
+			s.Favorite, s.Retired = true, false
+		case k == RetiredMeta:
+			s.Retired = !s.Favorite
 		}
 
 	case "start_of_verse", "sov":

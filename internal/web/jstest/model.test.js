@@ -41,7 +41,7 @@ test("lecture : métadonnées, options et sections", () => {
   const m = parse(SAMPLE);
   assert.deepEqual(m.meta, {
     title: "Exemple", artist: "Moi", styles: ["folk", "rock"], capo: 2, key: "G",
-    favorite: false, syncChorus: false, syncVerses: false,
+    favorite: false, retired: false, syncChorus: false, syncVerses: false,
   });
   assert.deepEqual(m.items.map((i) => i.type + (i.kind ? ":" + i.kind : "")),
     ["raw", "raw", "section:chorus", "section:verse", "recall", "grid", "section:none"]);
@@ -114,6 +114,16 @@ test("aller-retour : le modèle relu est identique, l'écriture est stable", () 
   const once = serialize(m);
   assert.deepEqual(parse(once), m);
   assert.equal(serialize(parse(once)), once);
+});
+
+test("marque de retrait : lue, réécrite, exclue par le favori", () => {
+  const m = parse("{title: A}\n{meta: retrait}\n[G]La\n");
+  assert.equal(m.meta.retired, true);
+  assert.match(serialize(m), /^\{title: A\}\n\{meta: retrait\}\n/u);
+  const both = parse("{title: A}\n{meta: retrait}\n{meta: favori}\n");
+  assert.equal(both.meta.favorite, true);
+  assert.equal(both.meta.retired, false);
+  assert.doesNotMatch(serialize(both), /retrait/u);
 });
 
 test("options de synchronisation et favori", () => {

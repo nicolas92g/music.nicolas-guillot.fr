@@ -64,14 +64,22 @@ func realGroups(groups []catalog.Group) []catalog.Group {
 
 func (s *Server) handleSongs(w http.ResponseWriter, r *http.Request) {
 	p := &songsPage{Title: "Chansons", Songs: s.cat.Songs()}
-	p.Picks = pick(p.Songs, homeSongs)
+	// Les chansons en retrait ne sont jamais proposées.
+	p.Picks = pick(shown(p.Songs), homeSongs)
 	artists := realGroups(s.cat.Artists())
-	p.NArtists, p.MoreArtists = len(artists), len(artists) > homeArtists
-	chosen := pick(artists, homeArtists)
+	p.NArtists = len(artists)
+	var candidates []homeArtist // artistes ayant des chansons à proposer
+	for _, g := range artists {
+		if songs := shown(g.Songs); len(songs) > 0 {
+			candidates = append(candidates, homeArtist{Group: g, Picks: songs})
+		}
+	}
+	p.MoreArtists = len(candidates) > homeArtists || len(candidates) < len(artists)
+	p.Artists = pick(candidates, homeArtists)
 	// Tirés au hasard, affichés du plus fourni au moins fourni.
-	sort.SliceStable(chosen, func(i, j int) bool { return len(chosen[i].Songs) > len(chosen[j].Songs) })
-	for _, g := range chosen {
-		p.Artists = append(p.Artists, homeArtist{Group: g, Picks: pick(g.Songs, homeArtistSongs)})
+	sort.SliceStable(p.Artists, func(i, j int) bool { return len(p.Artists[i].Songs) > len(p.Artists[j].Songs) })
+	for i := range p.Artists {
+		p.Artists[i].Picks = pick(p.Artists[i].Picks, homeArtistSongs)
 	}
 	styles := realGroups(s.cat.Styles())
 	p.NStyles, p.MoreStyles = len(styles), len(styles) > homeStyles
@@ -85,10 +93,22 @@ func (s *Server) handleSongs(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, http.StatusOK, "songs.html", p)
 }
 
-// handleRandom ouvre une chanson tirée au hasard.
+// shown renvoie les chansons qui ne sont pas en retrait.
+func shown(songs []*chordpro.Song) []*chordpro.Song {
+	var out []*chordpro.Song
+	for _, s := range songs {
+		if !s.Retired {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// handleRandom ouvre une chanson tirée au hasard, jamais une chanson en
+// retrait.
 func (s *Server) handleRandom(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	songs := s.cat.Songs()
+	songs := shown(s.cat.Songs())
 	if len(songs) == 0 {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return

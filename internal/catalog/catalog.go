@@ -225,7 +225,8 @@ func (c *Catalog) Put(song *chordpro.Song) {
 	c.rebuild()
 }
 
-// rebuild recalcule la liste triée (favorites en tête, puis par titre) et les
+// rebuild recalcule la liste triée (favorites en tête, chansons en retrait
+// à la fin, puis par titre) et les
 // regroupements, qui en conservent l'ordre. Appelé verrou pris
 // (ou avant toute publication du catalogue).
 func (c *Catalog) rebuild() {
@@ -235,8 +236,8 @@ func (c *Catalog) rebuild() {
 	}
 	sort.Slice(c.sorted, func(i, j int) bool {
 		a, b := c.sorted[i], c.sorted[j]
-		if a.Favorite != b.Favorite {
-			return a.Favorite // favorites en tête
+		if ra, rb := rank(a), rank(b); ra != rb {
+			return ra < rb // favorites en tête, chansons en retrait à la fin
 		}
 		if Fold(a.Title) != Fold(b.Title) {
 			return Less(a.Title, b.Title)
@@ -252,6 +253,18 @@ func (c *Catalog) rebuild() {
 	byCount(c.artists)
 	c.styles = group(c.sorted, func(s *chordpro.Song) []string { return s.Styles },
 		NoStyleName, NoStyleSlug)
+}
+
+// rank place une chanson dans les listes : favorites, puis les autres, puis
+// celles en retrait.
+func rank(s *chordpro.Song) int {
+	switch {
+	case s.Favorite:
+		return 0
+	case s.Retired:
+		return 2
+	}
+	return 1
 }
 
 // group répartit les chansons (déjà triées) selon les valeurs renvoyées par

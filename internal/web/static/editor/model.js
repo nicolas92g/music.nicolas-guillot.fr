@@ -7,7 +7,7 @@
 // inconnues…) devient une ligne « brute », recopiée telle quelle à sa place.
 //
 // Modèle :
-//   { meta: { title, artist, styles[], capo, key, favorite, syncChorus, syncVerses },
+//   { meta: { title, artist, styles[], capo, key, favorite, retired, syncChorus, syncVerses },
 //     items: [Section | Grid | Recall | Raw] }
 //   Section = { type: "section", kind: "verse"|"chorus"|"bridge"|"none", label, lines: [Line] }
 //             (kind "none" : lignes hors de toute section, sans directive)
@@ -111,7 +111,7 @@ function mark(obj, n) {
 
 /** Analyse un texte ChordPro. Ne lève jamais d'exception. */
 export function parse(input) {
-  const meta = { title: "", artist: "", styles: [], capo: 0, key: "", favorite: false, syncChorus: false, syncVerses: false };
+  const meta = { title: "", artist: "", styles: [], capo: 0, key: "", favorite: false, retired: false, syncChorus: false, syncVerses: false };
   const items = [];
   let cur = null; // section ou grille en cours
   let explicit = false; // ouverte par une directive start_of_*
@@ -187,6 +187,9 @@ export function parse(input) {
           if (!meta.styles.some((s) => s.toLowerCase() === v.toLowerCase())) meta.styles.push(v);
         } else if (k === "favori") {
           meta.favorite = true;
+          meta.retired = false; // les deux marques s'excluent : favorite
+        } else if (k === "retrait") {
+          meta.retired = !meta.favorite;
         } else if (k === "synchro" && v.toLowerCase() === SYNC_CHORUS) {
           meta.syncChorus = true;
         } else if (k === "synchro" && v.toLowerCase() === SYNC_VERSES) {
@@ -293,6 +296,7 @@ export function serialize(model, numbers = null) {
   if (meta.capo > 0) out.push(`{capo: ${meta.capo}}`);
   if (meta.key) out.push(`{key: ${meta.key}}`);
   if (meta.favorite) out.push("{meta: favori}");
+  else if (meta.retired) out.push("{meta: retrait}");
   if (meta.syncChorus) out.push(`{meta: synchro ${SYNC_CHORUS}}`);
   if (meta.syncVerses) out.push(`{meta: synchro ${SYNC_VERSES}}`);
 

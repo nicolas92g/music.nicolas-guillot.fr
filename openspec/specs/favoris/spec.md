@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Permet à l'administrateur de marquer des chansons comme favorites d'un clic sur une étoile, pour qu'elles apparaissent en tête des listes pour tous les visiteurs.
+Permet à l'administrateur de marquer des chansons comme favorites d'un clic sur une étoile, pour qu'elles apparaissent en tête des listes pour tous les visiteurs, ou à l'inverse de les mettre en retrait, pour qu'elles ne soient jamais mises en avant.
 
 ## Requirements
 
@@ -49,3 +49,34 @@ Pour un visiteur non connecté, les chansons favorites SHALL avoir une étoile j
 #### Scenario: Visiteur
 - **WHEN** un visiteur ouvre la liste des chansons, qui contient une favorite
 - **THEN** une étoile jaune est affichée à droite de la favorite, aucun bouton n'est affiché et les autres chansons n'ont pas d'étoile
+
+### Requirement: Mise en retrait
+Une chanson SHALL être en retrait si son fichier contient la directive `{meta: retrait}` : c'est l'inverse d'un favori. Les deux marques s'excluent :
+- poser l'une MUST retirer l'autre du fichier ;
+- un fichier qui porte les deux est lu comme favori.
+
+L'administrateur connecté MUST disposer d'un bouton flèche « ↓ » à gauche de l'étoile, dans les listes et à côté du titre de la chanson : discret hors retrait, accentué en retrait. Il bascule sans rechargement, comme l'étoile, et fonctionne sans JavaScript par un envoi de formulaire. L'éditeur visuel MUST proposer une case « En retrait », exclusive avec « Favori ». Les visiteurs ne voient pas ce bouton.
+
+#### Scenario: Mise en retrait d'une favorite
+- **WHEN** l'administrateur clique sur la flèche d'une chanson favorite
+- **THEN** le fichier contient `{meta: retrait}` et plus `{meta: favori}`, la flèche est accentuée et l'étoile devient transparente, sans rechargement
+
+#### Scenario: Retour en favori
+- **WHEN** l'administrateur clique sur l'étoile d'une chanson en retrait
+- **THEN** la chanson devient favorite et n'est plus en retrait
+
+### Requirement: Chansons en retrait jamais mises en avant
+Une chanson en retrait MUST NOT être proposée :
+- dans la sélection « Au hasard » de l'accueil ;
+- parmi les chansons citées sous un artiste sur l'accueil (un artiste dont toutes les chansons sont en retrait n'y figure pas) ;
+- par « Une chanson au hasard » (`/hasard`).
+
+Dans les listes (accueil, page d'un artiste, page d'un style), les chansons en retrait SHALL venir en dernier, repliées sous « En retrait (N) » et estompées, triées par titre. Leur page reste accessible, et elles restent comptées dans les nombres de chansons.
+
+#### Scenario: Liste d'un artiste
+- **WHEN** un artiste a les chansons « A » (favorite), « B » et « C » (en retrait)
+- **THEN** sa page liste « A » puis « B », et « C » sous « En retrait (1) », replié
+
+#### Scenario: Hasard
+- **WHEN** toutes les chansons sauf « B » sont en retrait et qu'un visiteur ouvre `/hasard`
+- **THEN** la page de « B » s'ouvre

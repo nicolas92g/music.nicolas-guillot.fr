@@ -49,6 +49,7 @@ func (s *Server) routeEditing() {
 	s.songs.HandleFunc("GET /{artiste}/{titre}/supprimer", s.editing(s.admin(s.handleDeleteForm)))
 	s.songs.HandleFunc("POST /{artiste}/{titre}/supprimer", s.editing(s.admin(s.handleDelete)))
 	s.songs.HandleFunc("POST /{artiste}/{titre}/favori", s.editing(s.admin(s.handleFavorite)))
+	s.songs.HandleFunc("POST /{artiste}/{titre}/retrait", s.editing(s.admin(s.handleRetired)))
 }
 
 func (s *Server) editing(next http.HandlerFunc) http.HandlerFunc {
@@ -372,28 +373,43 @@ func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
 // handleFavorite pose ou retire la marque favori (état explicite : favori=1
 // ou 0), puis revient à la page d'origine.
 func (s *Server) handleFavorite(w http.ResponseWriter, r *http.Request) {
+	s.handleMark(w, r, "favori", s.store.SetFavorite)
+}
+
+// handleRetired met une chanson en retrait ou l'en sort (retrait=1 ou 0) :
+// l'inverse d'un favori.
+func (s *Server) handleRetired(w http.ResponseWriter, r *http.Request) {
+	s.handleMark(w, r, "retrait", s.store.SetRetired)
+}
+
+// handleMark pose ou retire une marque (champ name = 1 ou 0). Les deux
+// marques s'excluent : la réponse donne l'état des deux.
+func (s *Server) handleMark(w http.ResponseWriter, r *http.Request, name string, set func(string, bool) (string, error)) {
 	id := songID(r)
-	fav := r.PostFormValue("favori") == "1"
-	text, err := s.store.SetFavorite(id, fav)
+	on := r.PostFormValue(name) == "1"
+	text, err := set(id, on)
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrInvalidID) {
 			s.storeError(w, r, err)
 			return
 		}
-		s.log.Error("favori", "chanson", id, "erreur", err)
-		http.Error(w, "Le favori n'a pas pu être enregistré : la chanson n'a pas été modifiée.", http.StatusInternalServerError)
+		s.log.Error(name, "chanson", id, "erreur", err)
+		what := map[string]string{"favori": "Le favori", "retrait": "La mise en retrait"}[name]
+		http.Error(w, what+" n'a pas pu être enregistré : la chanson n'a pas été modifiée.", http.StatusInternalServerError)
 		return
 	}
+	fav, retired := false, false
 	if song, err := chordpro.ParseString(text); err == nil {
 		song.ID = id
 		s.cat.Put(song)
+		fav, retired = song.Favorite, song.Retired
 	}
-	s.log.Info("favori", "chanson", id, "favori", fav)
+	s.log.Info(name, "chanson", id, name, on)
 	// Requête en arrière-plan (favorite.js) : l'état, sans redirection.
 	if strings.Contains(r.Header.Get("Accept"), "application/json") {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
-		fmt.Fprintf(w, `{"favori":%t}`, fav)
+		fmt.Fprintf(w, `{"favori":%t,"retrait":%t}`, fav, retired)
 		return
 	}
 	ret := "/" + id

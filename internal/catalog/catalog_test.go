@@ -302,6 +302,23 @@ func TestFavoritesEnTete(t *testing.T) {
 	}
 }
 
+func TestRetraitEnFin(t *testing.T) {
+	c, _ := load(t, map[string]string{
+		"d/1.cho": "{title: Avril}\n{meta: retrait}\n{artist: Moi}",
+		"d/2.cho": "{title: ballade}\n{artist: Moi}",
+		"d/3.cho": "{title: Été indien}\n{meta: favori}\n{artist: Moi}",
+		"d/4.cho": "{title: Zèbre}\n{artist: Moi}",
+		"d/5.cho": "{title: Abricot}\n{meta: retrait}\n{artist: Moi}",
+	})
+	want := []string{"Été indien", "ballade", "Zèbre", "Abricot", "Avril"}
+	if got := titles(c.Songs()); !reflect.DeepEqual(got, want) {
+		t.Errorf("accueil : %q, attendu %q", got, want)
+	}
+	if g, _ := c.Artist("moi"); !reflect.DeepEqual(titles(g.Songs), want) {
+		t.Errorf("artiste : %q, attendu %q", titles(g.Songs), want)
+	}
+}
+
 func TestArtistDir(t *testing.T) {
 	cases := map[string]string{
 		"Guillaume de Machaut": "guillaume-de-machaut",

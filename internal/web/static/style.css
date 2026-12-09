@@ -187,6 +187,23 @@ button.star.error { -webkit-text-stroke-color: #c0392b; color: transparent; }
 @supports not (-webkit-text-stroke: 1px black) {
   .star.off { color: var(--muted); }
 }
+/* Flèche de mise en retrait (administrateur), à gauche de l'étoile : discrète
+   quand la chanson n'est pas en retrait, accentuée sinon. */
+.marks { display: inline-flex; align-items: baseline; flex: none; }
+.mark-form { display: contents; }
+.marks form.mark-form button.retrait { background: none; border: 0; border-radius: 0; margin: 0; padding: .45rem .3rem; font: inherit;
+  font-size: 1.05rem; line-height: 1; color: var(--muted); opacity: .45; cursor: pointer; }
+.marks form.mark-form button.retrait:hover, .marks form.mark-form button.retrait:focus-visible { opacity: 1; }
+.marks form.mark-form button.retrait:not(.off) { color: var(--accent); opacity: 1; font-weight: 700; }
+.marks form.mark-form button.retrait[aria-busy="true"] { opacity: .3; cursor: progress; }
+.marks form.mark-form button.retrait.error { color: #c0392b; opacity: 1; }
+.title-row .marks form.mark-form button.retrait { font-size: 1.3rem; }
+/* Chansons en retrait : repliées en fin de liste, estompées. */
+.retired-list { margin: 1rem 0; }
+.retired-list summary { cursor: pointer; color: var(--muted); padding: .4rem .25rem; }
+.retired-list summary .n { font-size: .9rem; }
+.retired-list ul.songs { margin-top: .25rem; }
+.retired-list ul.songs li:not(:hover) > a { opacity: .7; }
 .title-row { display: flex; align-items: baseline; gap: .25rem; margin: .5rem 0 .25rem; }
 .title-row h1 { margin: 0; }
 .title-row .star { font-size: 1.5rem; }

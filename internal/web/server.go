@@ -204,6 +204,22 @@ type listView struct {
 // List prépare une liste de chansons pour le gabarit « songlist ».
 func (l *Layout) List(songs []*chordpro.Song) listView { return listView{L: l, Songs: songs} }
 
+// Main renvoie les chansons de la liste qui ne sont pas en retrait.
+func (v listView) Main() []*chordpro.Song { return keep(v.Songs, false) }
+
+// Retired renvoie les chansons en retrait, affichées repliées en fin de liste.
+func (v listView) Retired() []*chordpro.Song { return keep(v.Songs, true) }
+
+func keep(songs []*chordpro.Song, retired bool) []*chordpro.Song {
+	var out []*chordpro.Song
+	for _, s := range songs {
+		if s.Retired == retired {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 // starView porte ce qu'il faut pour afficher l'étoile d'une chanson.
 type starView struct {
 	Song   *chordpro.Song

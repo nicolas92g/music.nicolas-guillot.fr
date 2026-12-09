@@ -50,20 +50,37 @@
 
 {{define "songlist"}}
 {{if .Songs}}
+{{- with .Main}}
 <ul class="songs">
-{{range .Songs}}  <li id="c-{{.ID}}"><a href="/{{.ID}}"><span class="t">{{.Title}}</span>{{if .Artist}} <span class="a">{{.Artist}}</span>{{end}}</a>{{template "star" ($.L.Star . true)}}</li>
+{{range .}}  <li id="c-{{.ID}}"><a href="/{{.ID}}"><span class="t">{{.Title}}</span>{{if .Artist}} <span class="a">{{.Artist}}</span>{{end}}</a>{{template "star" ($.L.Star . true)}}</li>
 {{end}}</ul>
+{{- end}}
+{{- with .Retired}}
+<details class="retired-list">
+  <summary>En retrait <span class="n">({{len .}})</span></summary>
+  <ul class="songs">
+{{range .}}  <li id="c-{{.ID}}"><a href="/{{.ID}}"><span class="t">{{.Title}}</span>{{if .Artist}} <span class="a">{{.Artist}}</span>{{end}}</a>{{template "star" ($.L.Star . true)}}</li>
+{{end}}</ul>
+</details>
+{{- end}}
 {{else}}
 <p class="empty">Aucune chanson pour l'instant.</p>
 {{end}}
 {{end}}
 
 {{define "star"}}
-{{- if .Admin}}<form method="post" action="/{{.Song.ID}}/favori" class="star-form">
+{{- if .Admin}}<span class="marks">
+{{- /* Mise en retrait : l'inverse d'un favori (exclusifs). */ -}}
+<form method="post" action="/{{.Song.ID}}/retrait" class="mark-form retrait-form">
+  <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="retour" value="{{.Return}}">
+  {{- if .Song.Retired}}<input type="hidden" name="retrait" value="0"><button type="submit" class="retrait" aria-pressed="true" aria-label="Sortir du retrait" title="Sortir du retrait">↓</button>
+  {{- else}}<input type="hidden" name="retrait" value="1"><button type="submit" class="retrait off" aria-pressed="false" aria-label="Mettre en retrait" title="Mettre en retrait">↓</button>{{end -}}
+</form>
+<form method="post" action="/{{.Song.ID}}/favori" class="mark-form star-form">
   <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="retour" value="{{.Return}}">
   {{- if .Song.Favorite}}<input type="hidden" name="favori" value="0"><button type="submit" class="star" aria-pressed="true" aria-label="Retirer des favoris" title="Retirer des favoris">★</button>
   {{- else}}<input type="hidden" name="favori" value="1"><button type="submit" class="star off" aria-pressed="false" aria-label="Ajouter aux favoris" title="Ajouter aux favoris">★</button>{{end -}}
-</form>
+</form></span>
 {{- else if .Song.Favorite}}<span class="star" role="img" aria-label="Favori" title="Favori">★</span>
 {{- end}}
 {{- end}}

@@ -188,9 +188,20 @@ func (s *Store) linkFree(src, dir, base string) (string, error) {
 }
 
 // SetFavorite ajoute ou retire la marque {meta: favori} du fichier d'une
-// chanson et renvoie le nouveau texte. Rien n'est écrit si la marque est
-// déjà dans l'état voulu.
+// chanson (l'ajout retire {meta: retrait}) et renvoie le nouveau texte. Rien
+// n'est écrit si la marque est déjà dans l'état voulu.
 func (s *Store) SetFavorite(id string, fav bool) (string, error) {
+	return s.mark(id, func(text string) string { return chordpro.SetFavorite(text, fav) })
+}
+
+// SetRetired ajoute ou retire la marque {meta: retrait}, comme SetFavorite
+// (l'ajout retire {meta: favori}).
+func (s *Store) SetRetired(id string, on bool) (string, error) {
+	return s.mark(id, func(text string) string { return chordpro.SetRetired(text, on) })
+}
+
+// mark applique change au texte d'une chanson et l'enregistre s'il diffère.
+func (s *Store) mark(id string, change func(string) string) (string, error) {
 	if !validID(id) {
 		return "", ErrInvalidID
 	}
@@ -203,7 +214,7 @@ func (s *Store) SetFavorite(id string, fav bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	text := chordpro.SetFavorite(string(current), fav)
+	text := change(string(current))
 	if text == string(current) {
 		return text, nil
 	}

@@ -291,3 +291,18 @@ func TestFavori(t *testing.T) {
 		t.Errorf("identifiant dangereux : %v", err)
 	}
 }
+
+func TestRetrait(t *testing.T) {
+	s, dir := newStore(t, map[string]string{"_inconnu/a.cho": "{title: A}\n{meta: favori}\n[G]La\n"})
+	path := filepath.Join(dir, "_inconnu", "a.cho")
+	if text, err := s.SetRetired("_inconnu/a", true); err != nil || text != "{title: A}\n{meta: retrait}\n[G]La\n" || readFile(t, path) != text {
+		t.Fatalf("mise en retrait : %q %v", text, err)
+	}
+	noTempLeft(t, dir)
+	if _, err := s.SetRetired("_inconnu/a", false); err != nil || readFile(t, path) != "{title: A}\n[G]La\n" {
+		t.Errorf("sortie du retrait : %v", err)
+	}
+	if _, err := s.SetRetired("../x", true); !errors.Is(err, ErrInvalidID) {
+		t.Errorf("identifiant dangereux : %v", err)
+	}
+}
