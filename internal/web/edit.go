@@ -293,7 +293,7 @@ func (s *Server) handleSave(w http.ResponseWriter, r *http.Request) {
 	song.ID = newID
 	s.cat.Put(song)
 	s.log.Info("chanson enregistrée", "chanson", newID)
-	http.Redirect(w, r, "/"+newID, http.StatusSeeOther)
+	done(w, r, "/"+newID)
 }
 
 func (s *Server) handleNewForm(w http.ResponseWriter, r *http.Request) {
@@ -331,7 +331,20 @@ func (s *Server) handleCreate(w http.ResponseWriter, r *http.Request) {
 	song.ID = id
 	s.cat.Put(song)
 	s.log.Info("chanson créée", "chanson", id)
-	http.Redirect(w, r, "/"+id, http.StatusSeeOther)
+	done(w, r, "/"+id)
+}
+
+// done conclut une action réussie par la page de destination : redirection
+// pour un formulaire classique ; pour un envoi en arrière-plan de
+// navigation.js, l'adresse en JSON, que le script ouvre en retirant le
+// formulaire de l'historique (le retour ne ramène pas à un formulaire déjà
+// validé). Les échecs gardent leur page HTML.
+func done(w http.ResponseWriter, r *http.Request, next string) {
+	if strings.Contains(r.Header.Get("Accept"), "application/json") {
+		writeJSON(w, http.StatusOK, map[string]string{"suite": next})
+		return
+	}
+	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
 // --- Suppression -----------------------------------------------------------------
@@ -365,7 +378,7 @@ func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	s.cat.Remove(id)
 	s.log.Info("chanson mise à la corbeille", "chanson", id, "fichier", dest)
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	done(w, r, "/")
 }
 
 // --- Favoris ---------------------------------------------------------------------

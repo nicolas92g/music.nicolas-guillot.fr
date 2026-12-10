@@ -103,3 +103,22 @@ Enregistrer une chanson dont l'artiste a changé SHALL déplacer son fichier dan
 #### Scenario: Artiste inchangé
 - **WHEN** l'administrateur modifie les paroles de `moi/exemple` sans toucher à l'artiste
 - **THEN** le fichier reste `moi/exemple.cho`
+
+### Requirement: Historique après un formulaire validé
+Avec JavaScript, un formulaire d'édition validé avec succès (enregistrement, création, suppression) SHALL quitter l'historique du navigateur : le bouton Retour MUST mener à la page d'avant le formulaire, jamais au formulaire déjà envoyé. Quand le formulaire a été ouvert depuis la page de la chanson, le site MUST revenir à cette page et l'afficher dans sa version enregistrée. Sinon, la page de destination MUST remplacer le formulaire dans l'historique. Un échec (texte invalide, conflit, session expirée) SHALL afficher la même page d'erreur que sans JavaScript, texte conservé. Une coupure réseau MUST laisser l'éditeur intact, avec un message. Le lien « Annuler » SHALL revenir en arrière quand la page précédente est sa destination, après la confirmation habituelle s'il y a des modifications non enregistrées. Sans JavaScript, les formulaires gardent leur fonctionnement classique (redirection après succès).
+
+#### Scenario: Retour après un enregistrement
+- **WHEN** l'administrateur ouvre une chanson depuis l'accueil, clique « Modifier », enregistre, puis appuie sur Retour
+- **THEN** il voit la chanson dans sa version enregistrée, puis l'accueil au Retour suivant, sans repasser par l'éditeur
+
+#### Scenario: Retour après une création
+- **WHEN** l'administrateur crée une chanson (à la main ou depuis une proposition de l'IA), puis appuie sur Retour depuis la chanson créée
+- **THEN** il revient à la page d'avant le formulaire (accueil, ou formulaire « Créer avec l'IA »), jamais au formulaire de création, et aucun second envoi n'est possible par ce chemin
+
+#### Scenario: Retour après une suppression
+- **WHEN** l'administrateur supprime une chanson ouverte depuis l'accueil
+- **THEN** il arrive sur l'accueil rechargé, sans la chanson, et ni la confirmation ni la chanson supprimée ne sont derrière lui dans l'historique
+
+#### Scenario: Échec de l'enregistrement
+- **WHEN** l'enregistrement est refusé (conflit de version)
+- **THEN** la page de conflit s'affiche comme sans JavaScript, et « Enregistrer quand même » fonctionne

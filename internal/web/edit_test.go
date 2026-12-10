@@ -275,7 +275,7 @@ func TestOuvertureEditeur(t *testing.T) {
 		t.Fatalf("code %d", rec.Code)
 	}
 	mustContain(t, rec.Body.String(), "# note personnelle\n{title: Exemple}\n{artist: Moi}\n\n[G]La la [C]la\n</textarea>",
-		`href="/moi/exemple">Annuler`)
+		`href="/moi/exemple" data-retour>Annuler`)
 	if rec := e.do("GET", "/moi/absente/modifier", cookie, nil); rec.Code != 404 {
 		t.Errorf("chanson absente : %d", rec.Code)
 	}
@@ -289,7 +289,7 @@ func TestEditeurVisuel(t *testing.T) {
 	cookie, _ := e.login()
 	for _, path := range []string{"/moi/exemple/modifier", "/nouvelle"} {
 		body := e.do("GET", path, cookie, nil).Body.String()
-		mustContain(t, body, `class="editor" data-editor>`, `<div class="raw-text">`, `<textarea id="texte" name="texte"`,
+		mustContain(t, body, `class="editor" data-editor data-sortie=`, `<div class="raw-text">`, `<textarea id="texte" name="texte"`,
 			`<script type="module" src="/static/editor/ui.js?v=`)
 	}
 	for _, m := range []string{"ui", "model", "lyrics", "syllables", "sync"} {
@@ -567,5 +567,59 @@ func TestConnexionHTTPLocal(t *testing.T) {
 		if cookies[0].Secure != c.secure {
 			t.Errorf("%s %q : Secure = %v, attendu %v", c.remote, c.proto, cookies[0].Secure, c.secure)
 		}
+	}
+}
+
+// TestSortieEnArriereFond : envoyés par navigation.js (Accept JSON), les
+// formulaires réussis renvoient l'adresse de destination au lieu d'une
+// redirection ; les échecs gardent leur page HTML. Les formulaires et leurs
+// liens « Annuler » portent les attributs lus par le script.
+func TestSortieEnArriereFond(t *testing.T) {
+	e := newEditEnv(t, map[string]string{"a.cho": "{title: A}\n{artist: Moi}\n[C]la\n"})
+	cookie, csrf := e.login()
+	send := func(method, path string, form url.Values) *httptest.ResponseRecorder {
+		t.Helper()
+		r := httptest.NewRequest(method, path, strings.NewReader(form.Encode()))
+		r.RemoteAddr = "192.0.2.10:4000"
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Accept", "application/json")
+		r.AddCookie(&http.Cookie{Name: sessionCookie, Value: cookie})
+		rec := httptest.NewRecorder()
+		e.s.ServeHTTP(rec, r)
+		return rec
+	}
+	expect := func(rec *httptest.ResponseRecorder, want string) {
+		t.Helper()
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Content-Type"), "application/json") || strings.TrimSpace(rec.Body.String()) != `{"suite":"`+want+`"}` {
+			t.Fatalf("réponse %d %q %q, attendu la suite %s", rec.Code, rec.Header().Get("Content-Type"), rec.Body.String(), want)
+		}
+	}
+
+	page := e.do("GET", "/moi/a/modifier", cookie, nil).Body.String()
+	for _, want := range []string{`data-sortie="/moi/a"`, `<a href="/moi/a" data-retour>Annuler</a>`, `navigation.js`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("éditeur sans %s", want)
+		}
+	}
+	if page := e.do("GET", "/nouvelle", cookie, nil).Body.String(); !strings.Contains(page, `data-sortie=""`) {
+		t.Error("nouvelle chanson : data-sortie vide attendu (la destination remplace le formulaire)")
+	}
+	if page := e.do("GET", "/moi/a/supprimer", cookie, nil).Body.String(); !strings.Contains(page, `data-sortie="/moi/a"`) || !strings.Contains(page, `data-retour>Annuler`) {
+		t.Error("confirmation de suppression sans data-sortie ni data-retour")
+	}
+
+	// Modification réussie.
+	expect(send("POST", "/moi/a/modifier", url.Values{"csrf": {csrf}, "version": {e.version(cookie, "moi/a")}, "texte": {"{title: A}\n{artist: Moi}\n[G]la\n"}}), "/moi/a")
+	// Échec : page HTML de l'éditeur, code d'erreur.
+	rec := send("POST", "/moi/a/modifier", url.Values{"csrf": {csrf}, "version": {"perimee"}, "texte": {"{title: A}\n[D]la\n"}})
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Header().Get("Content-Type"), "text/html") {
+		t.Fatalf("conflit : %d %q, attendu la page HTML", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	// Création, puis suppression.
+	expect(send("POST", "/nouvelle", url.Values{"csrf": {csrf}, "texte": {"{title: B}\n{artist: Moi}\n[C]x\n"}}), "/moi/b")
+	expect(send("POST", "/moi/b/supprimer", url.Values{"csrf": {csrf}}), "/")
+	// Sans script : redirection, comme avant.
+	if rec := e.do("POST", "/nouvelle", cookie, url.Values{"csrf": {csrf}, "texte": {"{title: C}\n{artist: Moi}\n[C]x\n"}}); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/moi/c" {
+		t.Fatalf("formulaire classique : %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 }

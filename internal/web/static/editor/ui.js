@@ -964,6 +964,8 @@ function init(form) {
     }
     submitting = true;
   });
+  // Envoi en arrière-plan (navigation.js) impossible : rien n'est enregistré.
+  form.addEventListener("sortie:echec", () => { submitting = false; });
 
   window.addEventListener("beforeunload", (e) => {
     if (submitting || !isDirty()) return;

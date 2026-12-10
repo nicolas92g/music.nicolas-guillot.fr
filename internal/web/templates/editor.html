@@ -19,8 +19,8 @@
   <p class="ia-cost">Coût de la génération : {{cost .Cost}}. Relisez la partition : rien n'est enregistré avant « Enregistrer ».</p>
 </section>
 {{- end}}
-<form method="post" action="{{.Action}}" class="editor" data-editor{{if .Unsaved}} data-unsaved{{end}}>
-  <div class="actions actions-top"><button type="submit" class="save">Enregistrer</button> <a href="{{.Cancel}}">Annuler</a></div>
+<form method="post" action="{{.Action}}" class="editor" data-editor data-sortie="{{if .ID}}/{{.ID}}{{end}}"{{if .Unsaved}} data-unsaved{{end}}>
+  <div class="actions actions-top"><button type="submit" class="save">Enregistrer</button> <a href="{{.Cancel}}" data-retour>Annuler</a></div>
   {{- if .Problems}}
   <div class="error" role="alert">
     <p>La chanson n'a pas été enregistrée :</p>
