@@ -9,7 +9,7 @@ Permet de retrouver une chanson parmi toutes celles du site : par la liste compl
 ### Requirement: Page d'accueil
 La page d'accueil (`/`) SHALL donner accès à la liste de toutes les chansons, à la liste des artistes et à la liste des styles. Quand le site a des chansons, elle MUST d'abord présenter, dans cet ordre :
 - le nombre de chansons, d'artistes et de styles, avec un bouton « Une chanson au hasard » ;
-- « Au hasard » : 6 chansons tirées au hasard à chaque visite, avec titre, artiste, styles et tonalité, et un lien « Autres suggestions » qui recharge la page ;
+- « Au hasard » : 8 chansons tirées au hasard, en grille symétrique (2 colonnes sur téléphone, 4 sur grand écran) à chaque visite, avec titre, artiste, styles et tonalité, et un lien « Autres suggestions » qui recharge la page ;
 - « Artistes » : 6 artistes au plus tirés au hasard, affichés du plus fourni au moins fourni, chacun avec son nombre de chansons et 3 de ses chansons tirées au hasard ;
 - « Styles » : les 12 styles les plus fournis, avec leur nombre de chansons.
 
@@ -21,7 +21,7 @@ La liste complète des chansons suit, sous « Toutes les chansons ». « Artiste
 
 #### Scenario: Nouvelle sélection
 - **WHEN** le site contient 10 chansons et que le visiteur clique « Autres suggestions »
-- **THEN** la page affiche 6 chansons tirées de nouveau au hasard
+- **THEN** la page affiche 8 chansons tirées de nouveau au hasard
 
 ### Requirement: Chanson au hasard
 L'adresse `/hasard` SHALL rediriger vers une chanson tirée au hasard, sans mise en cache. Sans aucune chanson, elle MUST rediriger vers l'accueil.

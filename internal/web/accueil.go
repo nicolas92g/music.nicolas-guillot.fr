@@ -14,7 +14,7 @@ import (
 // liste complète des chansons, favorites en tête.
 
 const (
-	homeSongs       = 6  // chansons tirées au hasard
+	homeSongs       = 8  // chansons tirées au hasard (2 ou 4 colonnes)
 	homeArtists     = 6  // artistes tirés au hasard
 	homeArtistSongs = 3  // chansons citées par artiste
 	homeStyles      = 12 // styles affichés, les plus fournis
