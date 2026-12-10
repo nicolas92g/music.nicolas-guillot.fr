@@ -147,21 +147,25 @@ OPENROUTER_REASONING=''                           # facultatif : off, low, mediu
 
 Dans l'éditeur d'une chanson (modification comme création), le champ **« Retouche IA »** reçoit une consigne d'une ligne : « enlève tous les Lam ligne 12 », « mets le refrain en Ré », « ajoute {chorus} après le couplet 2 ». Entrée envoie, **Ctrl+K** (⌘K sur Mac) place le curseur dans le champ. Le champ n'apparaît qu'avec une clé `OPENROUTER_API_KEY`.
 
+- **Images** : le bouton 📷 joint une photo (sur téléphone : appareil photo ou galerie) ou une image ; une capture d'écran se colle avec Ctrl+V dans le champ ou hors de tout champ de texte. Jusqu'à 4 images, réduites dans le navigateur (2000 pixels, JPEG), ✕ pour en retirer une. Elles servent de référence à la consigne : « corrige les accords d'après la photo », « ajoute le couplet de l'image ». Avec une image, la consigne est facultative : l'IA met la chanson en accord avec l'image.
+
 - **Numéros de ligne** : chaque ligne de l'éditeur visuel porte dans la marge son numéro dans le texte ChordPro. L'onglet « Texte .cho » indique la ligne du curseur (« Ligne 12 »).
 - **Ligne visée** : la ligne du curseur, ou de l'accord sélectionné, est jointe à la demande (pastille « Ligne 12 × », × pour la retirer). « Enlève les Lam ici » suffit donc.
 - **Fonctionnement** : l'IA reçoit la chanson telle qu'elle est dans l'éditeur, modifications non enregistrées comprises, avec ses numéros de ligne. Elle rend seulement les lignes à remplacer, supprimer ou ajouter. Le serveur les applique et laisse les autres lignes intactes, puis vérifie la partition ; une proposition invalide est renvoyée une fois à l'IA pour correction. Elle n'a ni outil ni recherche sur internet.
 - **Différences** : la proposition s'affiche avant d'être appliquée. Les lignes retirées (−) et ajoutées (+) sont numérotées, les accords et mots changés sont mis en évidence, les parties inchangées sont repliées. **« Accepter »** met le texte dans l'éditeur, sans enregistrer ; **« Refuser »** ne change rien. Si la chanson a été modifiée pendant l'attente, seul « Refuser » reste possible. Une consigne trop vague reçoit une question en retour.
-- **Modèle** : le modèle gratuit d'OpenRouter par défaut, à chaque ouverture de l'éditeur ; DeepSeek V4.1 Flash en option. S'il est saturé, « Réessayer avec DeepSeek » renvoie la même consigne.
+- **Modèle** : le modèle gratuit d'OpenRouter par défaut, à chaque ouverture de l'éditeur ; DeepSeek V4.1 Flash, GPT Luna et GPT Sol (`~openai/gpt-luna-latest`, `~openai/gpt-sol-latest`, dernières versions d'OpenAI) en option. S'il est saturé, « Réessayer avec DeepSeek » renvoie la même consigne.
 
-Essai sur *Brave Margot* (82 lignes), décembre 2026 :
+Essai sur *Brave Margot* (82 lignes), décembre 2026 (avec une photo de la ligne 9 aux accords changés : DeepSeek et GPT Sol exacts, GPT Luna bons accords mais le premier mal placé) :
 
 | Modèle | Durée | Coût | Qualité |
 |---|---|---|---|
 | Gratuit (`openrouter/free`) | 0,6 à 3,5 s | gratuit | bon sur les consignes simples (accords d'une ligne) ; transposition fausse : relire les différences |
 | DeepSeek V4.1 Flash | 0,6 à 1,5 s | 0,01 à 0,06 centime | exact sur tous les essais, transposition comprise |
+| GPT Luna | 8 à 10 s | 0,03 à 0,04 centime | a supprimé un mot des paroles avec l'accord et perdu un 7 en transposant : relire les différences |
+| GPT Sol | 1,4 à 3,5 s | 0,5 à 0,7 centime | exact sur tous les essais, transposition comprise ; demande une précision sur une consigne vague |
 
-- **Limites** : 64 Kio de texte, consigne de 500 caractères, 2 retouches simultanées, 2 minutes au plus.
-- **Confidentialité** : la chanson et la consigne sont envoyées à OpenRouter et au fournisseur du modèle, qui peut les conserver dans le cas du modèle gratuit. Le journal note seulement le modèle, la durée, les jetons, le coût et l'issue : jamais la consigne, le texte ni la clé.
+- **Limites** : 64 Kio de texte, consigne de 500 caractères, 4 images (8 Mio chacune, 20 Mio par demande), 2 retouches simultanées, 2 minutes au plus.
+- **Confidentialité** : la chanson, la consigne et les images sont envoyées à OpenRouter et au fournisseur du modèle, qui peut les conserver dans le cas du modèle gratuit. Le journal note seulement le modèle, la durée, les jetons, le coût et l'issue : jamais la consigne, le texte ni la clé.
 
 ## Séance de défilement partagé
 

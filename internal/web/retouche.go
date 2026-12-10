@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"partitions/internal/auth"
 	"partitions/internal/ia"
 )
 
@@ -22,6 +24,12 @@ const (
 	retouchMaxInstr  = 500      // caractères de la consigne
 	retouchTimeout   = 120 * time.Second
 	retouchParallels = 2 // retouches simultanées
+	// Images jointes (photos réduites par le navigateur à 2000 pixels).
+	retouchMaxImages     = 4
+	retouchMaxImageBytes = 8 << 20
+	retouchMaxRequest    = 20 << 20 // demande entière, images comprises
+	retouchMemory        = 8 << 20  // au-delà, les images passent par le disque
+	retouchUpload        = 2 * time.Minute
 )
 
 // retouchModel est un modèle proposé dans le choix de l'éditeur.
@@ -43,7 +51,8 @@ func (s *Server) retouchModels() []retouchModel {
 	out := make([]retouchModel, 0, len(ia.RetouchModels))
 	for _, id := range ia.RetouchModels {
 		m := prices[id]
-		rm := retouchModel{ID: id, Name: m.Name}
+		// « GPT Sol (dernière version) (environ 1 centime…) » : nom court.
+		rm := retouchModel{ID: id, Name: strings.TrimSuffix(m.Name, " (dernière version)")}
 		if id == ia.FreeModel {
 			rm.Name, rm.Note = "Gratuit", "gratuit, plus lent ; le texte peut être conservé par le fournisseur"
 		} else if m.Input >= 0 && m.Output >= 0 {
@@ -69,8 +78,41 @@ type retouchReply struct {
 
 func (s *Server) handleRetouch(w http.ResponseWriter, r *http.Request) {
 	fail := func(status int, msg string) { writeJSON(w, status, retouchReply{Error: msg}) }
+	csrf, ok := s.session(r)
+	if !ok {
+		http.Error(w, "Connexion requise.", http.StatusForbidden)
+		return
+	}
+	// Les photos d'un téléphone peuvent mettre du temps à arriver.
+	_ = http.NewResponseController(w).SetReadDeadline(time.Now().Add(retouchUpload))
+	r.Body = http.MaxBytesReader(w, r.Body, retouchMaxRequest)
+	err := r.ParseMultipartForm(retouchMemory)
+	if errors.Is(err, http.ErrNotMultipart) {
+		err = r.ParseForm()
+	}
+	if r.MultipartForm != nil {
+		defer r.MultipartForm.RemoveAll()
+	}
+	if err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			fail(http.StatusRequestEntityTooLarge, fmt.Sprintf("Demande trop volumineuse : %d Mio au maximum, images comprises.", retouchMaxRequest>>20))
+			return
+		}
+		fail(http.StatusBadRequest, "Requête invalide.")
+		return
+	}
+	if !auth.SameToken(r.PostFormValue("csrf"), csrf) {
+		http.Error(w, "Jeton de formulaire invalide : rechargez la page.", http.StatusForbidden)
+		return
+	}
 	if !s.iaEnabled() {
 		fail(http.StatusNotFound, "Retouche par IA indisponible : aucune clé d'IA n'est configurée.")
+		return
+	}
+	images, msg := retouchImages(r)
+	if msg != "" {
+		fail(http.StatusBadRequest, msg)
 		return
 	}
 	text := r.PostFormValue("texte")
@@ -84,7 +126,7 @@ func (s *Server) handleRetouch(w http.ResponseWriter, r *http.Request) {
 	case strings.TrimSpace(text) == "":
 		fail(http.StatusBadRequest, "La chanson est vide.")
 		return
-	case !ia.RetouchInstructionOK(instr, retouchMaxInstr):
+	case !ia.RetouchInstructionOK(instr, retouchMaxInstr) && !(instr == "" && len(images) > 0):
 		fail(http.StatusBadRequest, fmt.Sprintf("Écrivez une consigne (%d caractères au plus).", retouchMaxInstr))
 		return
 	case !slices.Contains(ia.RetouchModels, model):
@@ -105,7 +147,7 @@ func (s *Server) handleRetouch(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	start := time.Now()
-	res, err := ia.Retouch(ctx, s.retoucher, ia.RetouchRequest{Text: text, Instruction: instr, Line: line, Model: model})
+	res, err := ia.Retouch(ctx, s.retoucher, ia.RetouchRequest{Text: text, Instruction: instr, Line: line, Model: model, Images: images})
 	if err != nil {
 		var ae *ia.APIError
 		switch {
@@ -129,8 +171,43 @@ func (s *Server) handleRetouch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.log.Info("retouche par IA", "modele", model, "duree", res.Duration.Round(time.Millisecond),
-		"jetons", res.Tokens, "cout", res.Cost, "issue", res.Outcome())
+		"jetons", res.Tokens, "cout", res.Cost, "images", len(images), "issue", res.Outcome())
 	writeJSON(w, http.StatusOK, retouchReply{Text: res.Text, Message: res.Message, Problems: res.Problems, Cost: retouchCost(res.Cost, model)})
+}
+
+// retouchImages lit les images jointes (champ « images »). Seules les
+// images JPEG, PNG, WebP et GIF sont acceptées, d'après leur contenu.
+func retouchImages(r *http.Request) ([]ia.Source, string) {
+	if r.MultipartForm == nil {
+		return nil, ""
+	}
+	files := r.MultipartForm.File["images"]
+	if len(files) > retouchMaxImages {
+		return nil, fmt.Sprintf("Trop d'images : %d au maximum.", retouchMaxImages)
+	}
+	var out []ia.Source
+	for i, fh := range files {
+		if fh.Size > retouchMaxImageBytes {
+			return nil, fmt.Sprintf("Image %d trop lourde : %d Mio au maximum.", i+1, retouchMaxImageBytes>>20)
+		}
+		f, err := fh.Open()
+		if err != nil {
+			return nil, "Image illisible."
+		}
+		data, err := io.ReadAll(io.LimitReader(f, retouchMaxImageBytes+1))
+		f.Close()
+		if err != nil || len(data) == 0 {
+			return nil, "Image illisible."
+		}
+		mime := http.DetectContentType(data)
+		switch mime {
+		case "image/jpeg", "image/png", "image/webp", "image/gif":
+		default:
+			return nil, fmt.Sprintf("Le fichier %d n'est pas une image (JPEG, PNG, WebP ou GIF).", i+1)
+		}
+		out = append(out, ia.Source{Name: fmt.Sprintf("image-%d", i+1), MIME: mime, Data: data})
+	}
+	return out, ""
 }
 
 // retouchCost : coût affiché d'une retouche.

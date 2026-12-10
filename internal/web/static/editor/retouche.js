@@ -1,12 +1,16 @@
 // Retouche par l'IA dans l'éditeur : une consigne d'une ligne (« enlève tous
 // les Lam ligne 12 »), envoyée avec la chanson telle qu'elle est dans
 // l'éditeur ; la proposition s'affiche en différences, à accepter ou refuser.
+// Des images peuvent être jointes (photo prise ou choisie, capture collée) :
+// « corrige les accords d'après la photo ».
 // Rien n'est enregistré : « Accepter » remplace seulement le texte de
 // l'éditeur, comme une modification à la main.
 
 import { diffLines, fold, hasChanges } from "./diff.js";
+import { pastedImages, reduce } from "../image.js";
 
 const MAX_INSTRUCTION = 500;
+const MAX_IMAGES = 4;
 
 /**
  * Installe la barre de retouche. Renvoie null si la page ne la propose pas
@@ -29,10 +33,17 @@ export function initRetouche({ h, place, currentText, apply, currentLine, csrf }
   let target = null; // ligne visée
   let ctrl = null; // demande en cours
   let timer = 0;
+  let preparing = false;
+  let images = []; // { blob, url, ready } : images jointes, réduites en JPEG
 
   const input = h("input", { class: "rt-input", type: "text", maxLength: MAX_INSTRUCTION, autocomplete: "off",
     enterKeyHint: "send", placeholder: "Ex. : enlève tous les Lam ligne 12", "aria-label": "Consigne de retouche pour l'IA" });
   const go = h("button", { class: "rt-go", onclick: () => send() }, "Proposer");
+  // Sans « capture », le téléphone propose l'appareil photo ou la galerie.
+  const picker = h("input", { type: "file", accept: "image/*", multiple: true, class: "rt-file", tabIndex: -1, "aria-hidden": "true" });
+  const photo = h("button", { class: "rt-photo", title: "Joindre une photo ou une image (ou collez une capture avec Ctrl+V)",
+    "aria-label": "Joindre une photo ou une image", onclick: () => picker.click() }, "📷");
+  const thumbs = h("div", { class: "rt-imgs", hidden: true });
   const select = h("select", { class: "rt-model", "aria-label": "Modèle d'IA" },
     models.map((m) => h("option", { value: m.id, title: m.note }, m.note && m !== free ? `${m.name} (${m.note})` : m.name)));
   const lineLabel = h("span");
@@ -44,7 +55,8 @@ export function initRetouche({ h, place, currentText, apply, currentLine, csrf }
   const shortcut = /Mac|iPhone|iPad/u.test(navigator.platform) ? "⌘K" : "Ctrl+K";
   const bar = h("div", { class: "rt", role: "region", "aria-label": "Retouche par l'IA" },
     h("label", { class: "rt-title", title: `Raccourci : ${shortcut}` }, "Retouche IA"),
-    h("div", { class: "rt-row" }, input, go),
+    h("div", { class: "rt-row" }, input, photo, go, picker),
+    thumbs,
     h("div", { class: "rt-row rt-opts" }, lineChip, select),
     status, panel);
   bar.querySelector(".rt-title").htmlFor = input.id = "retouche-consigne";
@@ -61,6 +73,62 @@ export function initRetouche({ h, place, currentText, apply, currentLine, csrf }
     input.focus();
     input.select();
   });
+
+  // --- Images jointes ---
+
+  picker.addEventListener("change", () => { attach([...picker.files]); picker.value = ""; });
+  // Capture collée dans le champ de consigne, ou hors de tout champ de texte
+  // (dans le texte de la chanson, un collage reste un collage de texte).
+  document.addEventListener("paste", (e) => {
+    const files = pastedImages(e);
+    if (files.length === 0 || ctrl) return;
+    const t = e.target;
+    const inText = t !== input && (t.closest?.("textarea, [contenteditable]") || (t instanceof HTMLInputElement && t.type !== "file"));
+    if (inText) return;
+    if (t === input && e.clipboardData.getData("text/plain").trim()) return; // texte copié avec son image
+    e.preventDefault();
+    attach(files);
+  });
+
+  function attach(files) {
+    for (const file of files) {
+      if (!file.type.startsWith("image/") && !/\.(heic|heif|jpe?g|png|webp|gif)$/iu.test(file.name)) continue;
+      if (images.length >= MAX_IMAGES) {
+        setStatus(h("p", { class: "rt-error" }, `${MAX_IMAGES} images au maximum.`));
+        break;
+      }
+      const img = { blob: null, url: null, error: false };
+      img.ready = reduce(file).then(
+        (blob) => { img.blob = blob; img.url = URL.createObjectURL(blob); },
+        () => { img.error = true; },
+      ).then(renderImages);
+      images.push(img);
+    }
+    renderImages();
+    input.focus();
+  }
+
+  function detach(img) {
+    images = images.filter((i) => i !== img);
+    if (img.url) URL.revokeObjectURL(img.url);
+    renderImages();
+  }
+
+  function clearImages() {
+    for (const img of images) if (img.url) URL.revokeObjectURL(img.url);
+    images = [];
+    renderImages();
+  }
+
+  function renderImages() {
+    thumbs.hidden = images.length === 0;
+    input.placeholder = images.length ? "Ex. : corrige les accords d'après la photo (facultatif)" : "Ex. : enlève tous les Lam ligne 12";
+    thumbs.replaceChildren(...images.map((img, i) => h("span", { class: img.error ? "rt-img rt-bad" : "rt-img" },
+      img.url ? h("img", { src: img.url, alt: `Image jointe ${i + 1}` })
+        : h("span", { class: "rt-ph" }, img.error ? "⚠" : "…"),
+      h("button", { class: "rt-x", "aria-label": `Retirer l'image ${i + 1}`, title: img.error ? "Image illisible : retirez-la" : "Retirer l'image",
+        onclick: () => detach(img) }, "×"))));
+  }
 
   function renderLine() {
     lineChip.hidden = target === null;
@@ -85,8 +153,18 @@ export function initRetouche({ h, place, currentText, apply, currentLine, csrf }
 
   async function send(model = select.value) {
     const instruction = input.value.trim();
-    if (ctrl) return;
-    if (!instruction) { setStatus(h("p", { class: "rt-error" }, "Écrivez d'abord une consigne.")); input.focus(); return; }
+    if (ctrl || preparing) return;
+    if (!instruction && images.length === 0) {
+      setStatus(h("p", { class: "rt-error" }, "Écrivez d'abord une consigne, ou joignez une photo."));
+      input.focus();
+      return;
+    }
+    preparing = true; // images encore en cours de réduction
+    try { await Promise.all(images.map((i) => i.ready)); } finally { preparing = false; }
+    if (images.some((i) => i.error)) {
+      setStatus(h("p", { class: "rt-error" }, "Une image est illisible par le navigateur : retirez-la, ou convertissez-la en JPEG."));
+      return;
+    }
     const base = currentText();
     const chosen = models.find((m) => m.id === model) || free;
     select.value = chosen.id;
@@ -100,7 +178,13 @@ export function initRetouche({ h, place, currentText, apply, currentLine, csrf }
     timer = setInterval(tick, 1000);
     setStatus(h("p", { class: "rt-wait" }, h("span", { class: "rt-spin", "aria-hidden": "true" }), waiting, " ",
       h("button", { class: "rt-cancel", onclick: () => ctrl?.abort() }, "Annuler")));
-    const body = new URLSearchParams({ csrf, texte: base, consigne: instruction, modele: chosen.id, ligne: target ?? "" });
+    const fields = { csrf, texte: base, consigne: instruction, modele: chosen.id, ligne: target ?? "" };
+    let body = new URLSearchParams(fields);
+    if (images.length) {
+      body = new FormData();
+      for (const [k, v] of Object.entries(fields)) body.append(k, v);
+      images.forEach((img, i) => body.append("images", img.blob, `image-${i + 1}.jpg`));
+    }
     try {
       const res = await fetch("/ia/retouche", { method: "POST", body, signal: ctrl.signal, headers: { Accept: "application/json" } });
       const raw = await res.text();
@@ -151,6 +235,7 @@ export function initRetouche({ h, place, currentText, apply, currentLine, csrf }
       apply(data.texte);
       close();
       input.value = "";
+      clearImages();
       setStatus(h("p", { class: "rt-done" }, "Retouche appliquée dans l'éditeur. Elle sera enregistrée avec « Enregistrer »."));
     } }, "Accepter");
     const refuse = h("button", { class: "rt-refuse", onclick: () => { close(); setStatus(); input.focus(); } }, changed ? "Refuser" : "Fermer");

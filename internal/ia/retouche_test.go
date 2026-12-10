@@ -220,3 +220,18 @@ func TestRetoucheModificationsIllisibles(t *testing.T) {
 		}
 	}
 }
+
+func TestRetoucheAvecImage(t *testing.T) {
+	f := newFakeRetouch(t, "J'ai corrigé l'accord.\n```modifs\n5| [Am]Quand le [G]soleil [Am]brille\n```")
+	res, err := Retouch(context.Background(), f.client(), RetouchRequest{Text: retouchSong, Instruction: "corrige d'après la photo",
+		Model: FreeModel, Images: []Source{{Name: "image-1", MIME: "image/jpeg", Data: []byte{1, 2}}}})
+	if err != nil || !strings.Contains(res.Text, "[Am]Quand le [G]soleil [Am]brille") {
+		t.Fatalf("retouche : %+v %v", res, err)
+	}
+	b, _ := json.Marshal(f.requests[0][1].Content)
+	for _, want := range []string{"corrige d'après la photo", "Image jointe 1", "data:image/jpeg;base64,AQI="} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("message sans %q : %s", want, b)
+		}
+	}
+}

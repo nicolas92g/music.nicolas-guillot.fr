@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -27,6 +29,7 @@ type fakeRetouchService struct {
 	mu     sync.Mutex
 	calls  int
 	models []string
+	bodies []string
 	status int
 	reply  string
 	gate   chan struct{}
@@ -40,10 +43,12 @@ func (f *fakeRetouchService) handler(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Model string `json:"model"`
 	}
-	json.NewDecoder(r.Body).Decode(&req)
+	body, _ := io.ReadAll(r.Body)
+	json.Unmarshal(body, &req)
 	f.mu.Lock()
 	f.calls++
 	f.models = append(f.models, req.Model)
+	f.bodies = append(f.bodies, string(body))
 	status, reply, gate := f.status, f.reply, f.gate
 	f.mu.Unlock()
 	if gate != nil {
@@ -259,5 +264,74 @@ func TestRetoucheDansEditeur(t *testing.T) {
 	cookie, _ = e2.login()
 	if page := e2.do("GET", "/nouvelle", cookie, nil).Body.String(); strings.Contains(page, "retouche-modeles") {
 		t.Error("sans clé, pas de retouche")
+	}
+}
+
+// postRetouch envoie une retouche en multipart, avec des images.
+func (e *editEnv) postRetouch(cookie string, fields url.Values, images ...string) *httptest.ResponseRecorder {
+	e.t.Helper()
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	for k, vs := range fields {
+		for _, v := range vs {
+			mw.WriteField(k, v)
+		}
+	}
+	for i, img := range images {
+		fw, _ := mw.CreateFormFile("images", fmt.Sprintf("capture-%d.jpg", i+1))
+		fw.Write([]byte(img))
+	}
+	mw.Close()
+	r := httptest.NewRequest("POST", "/ia/retouche", &buf)
+	r.Header.Set("Content-Type", mw.FormDataContentType())
+	if cookie != "" {
+		r.AddCookie(&http.Cookie{Name: sessionCookie, Value: cookie})
+	}
+	rec := httptest.NewRecorder()
+	e.s.ServeHTTP(rec, r)
+	return rec
+}
+
+func TestRetoucheAvecImages(t *testing.T) {
+	var logs bytes.Buffer
+	e, f := newRetouchEnv(t, iaKey, &logs)
+	cookie, csrf := e.login()
+	// Image sans consigne : consigne implicite, image transmise au modèle.
+	rec := e.postRetouch(cookie, retouchForm(csrf, func(v url.Values) { v.Set("consigne", "") }), jpeg, png)
+	if r := decodeRetouch(t, rec); rec.Code != 200 || r.Text == "" {
+		t.Fatalf("retouche avec images : %d %+v", rec.Code, r)
+	}
+	sent := f.bodies[len(f.bodies)-1]
+	for _, want := range []string{"data:image/jpeg;base64,", "data:image/png;base64,", "Image jointe 2", "Mets la chanson en accord avec l'image jointe"} {
+		if !strings.Contains(sent, want) {
+			t.Errorf("requête au modèle sans %q : %.400s", want, sent)
+		}
+	}
+	if !strings.Contains(logs.String(), "images=2") {
+		t.Errorf("journal sans le nombre d'images :\n%s", logs.String())
+	}
+	// Refus : fichier qui n'est pas une image, trop d'images, jeton absent.
+	for name, c := range map[string]struct {
+		images []string
+		csrf   string
+		code   int
+		msg    string
+	}{
+		"pas une image":  {[]string{"%PDF-1.4 x"}, csrf, 400, "n'est pas une image"},
+		"trop d'images":  {[]string{jpeg, jpeg, jpeg, jpeg, jpeg}, csrf, 400, "Trop d'images"},
+		"jeton invalide": {[]string{jpeg}, "faux", 403, "Jeton"},
+	} {
+		calls := f.count()
+		rec := e.postRetouch(cookie, retouchForm(c.csrf, nil), c.images...)
+		if rec.Code != c.code || !strings.Contains(rec.Body.String(), c.msg) || f.count() != calls {
+			t.Errorf("%s : %d %s", name, rec.Code, rec.Body)
+		}
+	}
+	if rec := e.postRetouch("", retouchForm(csrf, nil), jpeg); rec.Code != 403 {
+		t.Errorf("sans session : %d", rec.Code)
+	}
+	// Sans image, la consigne reste obligatoire.
+	if rec := e.postRetouch(cookie, retouchForm(csrf, func(v url.Values) { v.Set("consigne", " ") })); rec.Code != 400 {
+		t.Errorf("sans consigne ni image : %d", rec.Code)
 	}
 }

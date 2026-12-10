@@ -8,8 +8,8 @@
 // Sans JavaScript, le formulaire est envoyé tel quel et la page de suivi se
 // rafraîchit seule.
 
-const MAX_SIDE = 2000; // côté le plus long d'une photo réduite, en pixels
-const QUALITY = 0.85; // qualité JPEG des photos réduites
+import { reduce } from "./image.js";
+
 const POLL_MS = 1500;
 const MODEL_KEY = "ia-modele";
 
@@ -42,21 +42,6 @@ function kindOf(file) {
   if (file.type.startsWith("image/") || /\.(heic|heif|jpe?g|png|webp|gif)$/i.test(file.name)) return "image";
   if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) return "pdf";
   return "text";
-}
-
-// reduce réencode une photo en JPEG, réduite à MAX_SIDE pixels au plus ;
-// l'orientation de l'appareil photo (EXIF) est appliquée.
-async function reduce(file) {
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const blob = await new Promise((ok) => canvas.toBlob(ok, "image/jpeg", QUALITY));
-  if (!blob) throw new Error("conversion impossible");
-  return blob;
 }
 
 function init(form) {

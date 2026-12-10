@@ -40,7 +40,7 @@ Quand le curseur est dans une ligne de l'onglet texte, ou qu'une ligne de parole
 - **THEN** la demande ne désigne aucune ligne, et la proposition peut porter sur toute la chanson
 
 ### Requirement: Choix du modèle
-La retouche SHALL utiliser par défaut le modèle gratuit d'OpenRouter. Un choix près du champ MUST proposer DeepSeek, peu cher, avec son coût indicatif. Le choix MUST valoir jusqu'au départ de la page. Chaque nouvelle ouverture de l'éditeur MUST repartir du modèle gratuit.
+La retouche SHALL utiliser par défaut le modèle gratuit d'OpenRouter. Un choix près du champ MUST proposer DeepSeek, peu cher, puis GPT Luna et GPT Sol d'OpenAI (dernières versions), chacun avec son coût indicatif. Le choix MUST valoir jusqu'au départ de la page. Chaque nouvelle ouverture de l'éditeur MUST repartir du modèle gratuit.
 
 #### Scenario: Par défaut
 - **WHEN** l'administrateur ouvre l'éditeur et envoie une consigne sans toucher au choix du modèle
@@ -105,9 +105,28 @@ Seul l'administrateur connecté, avec un jeton anti-falsification valide, MUST p
 - **THEN** elle est refusée comme les autres actions d'administration, sans appel au service d'IA
 
 #### Scenario: Modèle hors liste
-- **WHEN** une requête de retouche demande un autre modèle que le gratuit ou DeepSeek
+- **WHEN** une requête de retouche demande un modèle hors de cette liste (gratuit, DeepSeek, GPT Luna, GPT Sol)
 - **THEN** elle est refusée sans appel au service d'IA
 
 #### Scenario: Annulation
 - **WHEN** l'administrateur clique « Annuler » pendant l'attente
 - **THEN** l'appel au service d'IA est interrompu, et l'éditeur reste inchangé
+
+### Requirement: Images jointes à la retouche
+L'administrateur SHALL pouvoir joindre à une retouche jusqu'à 4 images :
+- par le bouton 📷 de la barre, qui ouvre le choix du téléphone (appareil photo ou galerie) ou de l'ordinateur ;
+- en collant une capture d'écran (Ctrl+V) dans le champ de consigne, ou hors de tout champ de texte. Un collage dans le texte de la chanson MUST rester un collage de texte.
+
+Les images MUST être affichées en vignettes, chacune avec un bouton pour la retirer, et réduites dans le navigateur (2000 pixels, JPEG) avant l'envoi. Elles sont transmises au modèle avec la chanson numérotée, comme référence pour la consigne. Le format de réponse, la différence et l'acceptation sont inchangés. Avec au moins une image, la consigne est facultative : l'IA met alors la chanson en accord avec l'image. Le serveur MUST refuser un fichier qui n'est pas une image (JPEG, PNG, WebP ou GIF, d'après son contenu), plus de 4 images ou une demande de plus de 20 Mio. Une retouche acceptée retire les images de la barre.
+
+#### Scenario: Correction d'après une photo
+- **WHEN** l'administrateur prend une photo de la partition papier avec le bouton 📷, écrit « corrige les accords du refrain d'après la photo » et envoie
+- **THEN** l'IA reçoit la chanson, la consigne et la photo, et propose les lignes du refrain corrigées, affichées en différences
+
+#### Scenario: Capture collée sans consigne
+- **WHEN** l'administrateur colle une capture d'écran dans le champ de consigne et envoie sans rien écrire
+- **THEN** la demande part avec la consigne « Mets la chanson en accord avec l'image jointe »
+
+#### Scenario: Fichier qui n'est pas une image
+- **WHEN** une demande de retouche contient un PDF dans le champ des images
+- **THEN** le serveur répond par une erreur, sans appeler l'IA

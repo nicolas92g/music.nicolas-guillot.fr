@@ -38,7 +38,9 @@ func (s *Server) routeIA() {
 	s.mux.HandleFunc("POST /ia", s.editing(s.handleIACreate))
 	s.mux.HandleFunc("GET /ia/{id}", s.editing(s.admin(s.handleIAJob)))
 	s.mux.HandleFunc("POST /ia/{id}/annuler", s.editing(s.admin(s.handleIACancel)))
-	s.mux.HandleFunc("POST /ia/retouche", s.editing(s.admin(s.handleRetouch)))
+	// Retouche : session et jeton vérifiés par le gestionnaire, qui lit aussi
+	// les images jointes (envoi multipart, plus gros que les formulaires).
+	s.mux.HandleFunc("POST /ia/retouche", s.editing(s.handleRetouch))
 }
 
 // owner identifie la session de la requête sans garder son jeton en clair.
