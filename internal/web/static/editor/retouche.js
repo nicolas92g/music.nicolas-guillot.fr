@@ -4,7 +4,12 @@
 // Des images peuvent être jointes (photo prise ou choisie, capture collée) :
 // « corrige les accords d'après la photo ».
 // Rien n'est enregistré : « Accepter » remplace seulement le texte de
-// l'éditeur, comme une modification à la main.
+// l'éditeur, comme une modification à la main. Tant qu'une proposition
+// attend « Accepter » ou « Refuser », « Enregistrer » est retenu (blockSave) :
+// sinon l'ancien texte serait enregistré sans elle, sans que rien ne le
+// signale — piège fréquent quand la différence est longue et que
+// « Accepter » est loin en bas. Les boutons restent d'ailleurs collés au bas
+// de l'écran pendant la lecture de la différence.
 
 import { diffLines, fold, hasChanges } from "./diff.js";
 import { pastedImages, reduce } from "../image.js";
@@ -35,6 +40,7 @@ export function initRetouche({ h, place, currentText, apply, currentLine, csrf }
   let timer = 0;
   let preparing = false;
   let images = []; // { blob, url, ready } : images jointes, réduites en JPEG
+  let pending = null; // proposition affichée, en attente de décision : { accept, remind }
 
   const input = h("input", { class: "rt-input", type: "text", maxLength: MAX_INSTRUCTION, autocomplete: "off",
     enterKeyHint: "send", placeholder: "Ex. : enlève tous les Lam ligne 12", "aria-label": "Consigne de retouche pour l'IA" });
@@ -241,16 +247,37 @@ export function initRetouche({ h, place, currentText, apply, currentLine, csrf }
     const refuse = h("button", { class: "rt-refuse", onclick: () => { close(); setStatus(); input.focus(); } }, changed ? "Refuser" : "Fermer");
     if (!changed) accept.hidden = true;
     if (currentText() !== base) { stale.hidden = false; accept.disabled = true; }
-    kids.push(stale, h("div", { class: "rt-actions" }, accept, refuse));
+    const remind = h("p", { class: "rt-remind", role: "alert", hidden: true });
+    kids.push(h("div", { class: "rt-foot" }, stale, remind, h("div", { class: "rt-actions" }, accept, refuse)));
     panel.replaceChildren(...kids);
+    pending = changed ? { accept, refuse, remind } : null;
     panel.hidden = false;
     panel.scrollIntoView({ block: "nearest" });
     (accept.disabled || accept.hidden ? refuse : accept).focus({ preventScroll: true });
   }
 
   function close() {
+    pending = null;
     panel.hidden = true;
     panel.replaceChildren();
+  }
+
+  /**
+   * À l'envoi du formulaire : true (envoi à retenir) si une proposition
+   * attend encore « Accepter » ou « Refuser ». Le message le dit, et les
+   * boutons sont mis sous les yeux.
+   */
+  function blockSave() {
+    if (!pending) return false;
+    const { accept, refuse, remind } = pending;
+    remind.textContent = accept.disabled
+      ? "Rien n'a été enregistré : refusez d'abord la proposition de l'IA, qui ne peut plus être acceptée."
+      : "Rien n'a été enregistré : la proposition de l'IA attend votre décision. « Accepter » l'applique au texte (puis « Enregistrer »), « Refuser » l'écarte.";
+    remind.hidden = false;
+    const target = accept.disabled ? refuse : accept;
+    target.scrollIntoView({ block: "nearest" });
+    target.focus({ preventScroll: true });
+    return true;
   }
 
   /** Lignes affichées pour une entrée de la différence. */
@@ -280,5 +307,5 @@ export function initRetouche({ h, place, currentText, apply, currentLine, csrf }
       h("span", { class: "rt-t" }, ...content));
   }
 
-  return { lineChanged };
+  return { lineChanged, blockSave };
 }

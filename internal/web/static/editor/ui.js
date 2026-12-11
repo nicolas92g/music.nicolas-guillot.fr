@@ -951,6 +951,12 @@ function init(form) {
   }
 
   form.addEventListener("submit", (e) => {
+    // Proposition de l'IA ni acceptée ni refusée : l'enregistrer sans elle
+    // passerait inaperçu.
+    if (retouche?.blockSave()) {
+      e.preventDefault();
+      return;
+    }
     if (tab === "visual") {
       const list = clientProblems();
       if (list.length > 0) {

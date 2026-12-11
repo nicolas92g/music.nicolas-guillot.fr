@@ -62,7 +62,7 @@ La proposition SHALL s'afficher sous forme de différences avant toute applicati
 - **THEN** le panneau indique « Aucune modification proposée », avec le message de l'IA s'il y en a un
 
 ### Requirement: Accepter ou refuser
-Le panneau des différences SHALL proposer « Accepter » et « Refuser ». Accepter MUST remplacer le texte de l'éditeur par la proposition et marquer la chanson comme modifiée, sans l'enregistrer. Refuser MUST laisser l'éditeur inchangé. Une proposition dont le texte de départ a changé entre-temps MUST NOT pouvoir être acceptée.
+Le panneau des différences SHALL proposer « Accepter » et « Refuser ». Accepter MUST remplacer le texte de l'éditeur par la proposition et marquer la chanson comme modifiée, sans l'enregistrer. Refuser MUST laisser l'éditeur inchangé. Une proposition dont le texte de départ a changé entre-temps MUST NOT pouvoir être acceptée. Tant qu'une proposition attend « Accepter » ou « Refuser », « Enregistrer » MUST NOT envoyer le formulaire : un message MUST dire que rien n'a été enregistré et mettre les deux boutons sous les yeux. Pendant la lecture d'une longue différence, « Accepter » et « Refuser » SHALL rester visibles au bas de l'écran.
 
 #### Scenario: Acceptation
 - **WHEN** l'administrateur accepte la proposition
@@ -75,6 +75,10 @@ Le panneau des différences SHALL proposer « Accepter » et « Refuser ». Acce
 #### Scenario: Éditeur modifié pendant l'attente
 - **WHEN** l'administrateur déplace un accord pendant que la proposition est calculée
 - **THEN** la proposition arrivée est affichée avec la mention que la chanson a changé depuis la demande, et seul « Refuser » est possible
+
+#### Scenario: Enregistrer avant de décider
+- **WHEN** une proposition qui change tous les couplets est affichée et l'administrateur appuie sur « Enregistrer » sans avoir accepté ni refusé
+- **THEN** rien n'est envoyé, l'éditeur reste ouvert avec la proposition, un message indique que la proposition attend sa décision, et « Accepter » est mis en évidence ; après « Accepter » puis « Enregistrer », la chanson modifiée est enregistrée
 
 ### Requirement: Proposition invalide
 Une proposition qui ne passe pas la validation de la partition SHALL être renvoyée une fois à l'IA avec les problèmes, pour correction. Si elle reste invalide, le panneau MUST afficher les différences et les problèmes, et l'acceptation reste possible. L'enregistrement appliquera ensuite les règles habituelles de validation.

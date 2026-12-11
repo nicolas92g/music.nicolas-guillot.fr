@@ -494,6 +494,15 @@ html.sans-accords .transpose .with-chords { display: none; }
 .rt-cost { font-size: .8rem; color: var(--muted); }
 .rt-stale { color: var(--invalid-fg); font-weight: 600; }
 .rt-problems { margin: 0; }
+/* Décision (Accepter / Refuser) collée au bas de l'écran pendant la lecture
+   d'une longue différence. */
+.rt-foot {
+  position: sticky; bottom: 0; z-index: 1; display: flex; flex-direction: column; gap: .4rem;
+  margin: 0 -.6rem -.5rem; padding: .5rem .6rem calc(.5rem + env(safe-area-inset-bottom));
+  background: var(--chorus-bg); border-top: 1px solid var(--line); border-radius: 0 0 .4rem .4rem;
+}
+.rt-remind { color: var(--invalid-fg); font-weight: 600; }
+.rt-remind[hidden] { display: none; }
 .rt-actions { display: flex; gap: .4rem; }
 .rt-actions button { min-height: 2.75rem; padding: 0 1.2rem; }
 .rt-diff {
