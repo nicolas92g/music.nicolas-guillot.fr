@@ -40,11 +40,15 @@ Quand le curseur est dans une ligne de l'onglet texte, ou qu'une ligne de parole
 - **THEN** la demande ne désigne aucune ligne, et la proposition peut porter sur toute la chanson
 
 ### Requirement: Choix du modèle
-La retouche SHALL utiliser par défaut le modèle gratuit d'OpenRouter. Un choix près du champ MUST proposer DeepSeek, peu cher, puis GPT Luna et GPT Sol d'OpenAI (dernières versions), chacun avec son coût indicatif. Le choix MUST valoir jusqu'au départ de la page. Chaque nouvelle ouverture de l'éditeur MUST repartir du modèle gratuit.
+La retouche SHALL utiliser par défaut le modèle gratuit d'OpenRouter. Un choix près du champ MUST proposer les autres modèles de la liste commune à la création et à la retouche (DeepSeek en second), chacun avec son seul prix annoncé par million de jetons (lus / produits). Le choix MUST valoir jusqu'au départ de la page. Chaque nouvelle ouverture de l'éditeur MUST repartir du modèle gratuit.
 
 #### Scenario: Par défaut
 - **WHEN** l'administrateur ouvre l'éditeur et envoie une consigne sans toucher au choix du modèle
 - **THEN** la demande utilise le modèle gratuit, et le coût affiché est « gratuit »
+
+#### Scenario: Liste commune
+- **WHEN** l'administrateur compare le choix du modèle de la page « Créer avec l'IA » et celui de la retouche
+- **THEN** les mêmes modèles y figurent, dans le même ordre, chacun avec son prix annoncé et aucune autre mention (ni essai, ni coût constaté)
 
 #### Scenario: Modèles gratuits saturés
 - **WHEN** le service répond que les modèles gratuits sont saturés
@@ -109,7 +113,7 @@ Seul l'administrateur connecté, avec un jeton anti-falsification valide, MUST p
 - **THEN** elle est refusée comme les autres actions d'administration, sans appel au service d'IA
 
 #### Scenario: Modèle hors liste
-- **WHEN** une requête de retouche demande un modèle hors de cette liste (gratuit, DeepSeek, GPT Luna, GPT Sol)
+- **WHEN** une requête de retouche demande un modèle hors de cette liste (la liste commune)
 - **THEN** elle est refusée sans appel au service d'IA
 
 #### Scenario: Annulation

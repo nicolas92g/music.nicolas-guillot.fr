@@ -255,8 +255,14 @@ func TestRetoucheDansEditeur(t *testing.T) {
 	cookie, _ := e.login()
 	page := e.do("GET", "/nouvelle", cookie, nil).Body.String()
 	mustContain(t, page, `<datalist id="retouche-modeles">`,
-		`<option value="openrouter/free" label="Gratuit" data-note="gratuit, plus lent`,
-		`<option value="deepseek/deepseek-v4.1-flash" label="DeepSeek V4.1 Flash" data-note="environ 0,03 centime par retouche">`)
+		`<option value="openrouter/free" label="Modèle gratuit" data-prix="gratuit">`,
+		`<option value="deepseek/deepseek-v4.1-flash" label="DeepSeek V4.1 Flash" data-prix="0,05 $ / 0,48 $">`,
+		`<option value="~moonshotai/kimi-pro-latest" label="Kimi Pro" data-prix=`)
+	for _, gone := range []string{"gemini", "haiku", "centime par retouche"} {
+		if strings.Contains(page, gone) {
+			t.Errorf("la page ne devrait plus contenir %q", gone)
+		}
+	}
 	if strings.Index(page, "openrouter/free") > strings.Index(page, "deepseek/") {
 		t.Error("le modèle gratuit doit venir en premier")
 	}

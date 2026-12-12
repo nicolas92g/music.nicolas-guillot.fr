@@ -45,7 +45,7 @@
 {{- end}}
 {{- if .Retouch}}
 {{/* Retouche par l'IA (editor/retouche.js) : modèles proposés, le défaut en premier. */}}
-<datalist id="retouche-modeles">{{range .Retouch}}<option value="{{.ID}}" label="{{.Name}}" data-note="{{.Note}}">{{end}}</datalist>
+<datalist id="retouche-modeles">{{range .Retouch}}<option value="{{.ID}}" label="{{.Name}}" data-prix="{{.Price}}">{{end}}</datalist>
 {{- end}}
 {{/* Éditeur visuel : construit depuis la zone de texte, qui reste la seule
      donnée envoyée. Sans JavaScript, la page reste un éditeur de texte. */}}

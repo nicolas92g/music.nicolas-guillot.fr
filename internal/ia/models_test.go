@@ -11,7 +11,7 @@ func TestModelesListeEtPrix(t *testing.T) {
 	var auth string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		auth = r.Header.Get("Authorization")
-		w.Write([]byte(`{"data":[{"id":"google/gemini-3.1-flash-lite","pricing":{"prompt":"0.0000002","completion":"0.000001"}}]}`))
+		w.Write([]byte(`{"data":[{"id":"qwen/qwen4-max","pricing":{"prompt":"0.0000002","completion":"0.000001"}}]}`))
 	}))
 	defer srv.Close()
 
@@ -32,7 +32,7 @@ func TestModelesListeEtPrix(t *testing.T) {
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
 		for _, m := range ms.List() {
-			if m.ID == "google/gemini-3.1-flash-lite" && m.Input > 0.19 && m.Input < 0.21 && m.Output > 0.99 && m.Output < 1.01 {
+			if m.ID == "qwen/qwen4-max" && m.Input > 0.19 && m.Input < 0.21 && m.Output > 0.99 && m.Output < 1.01 {
 				if auth != "" {
 					t.Error("clé envoyée pour la liste publique des modèles")
 				}

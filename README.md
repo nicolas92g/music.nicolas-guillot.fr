@@ -115,18 +115,20 @@ La page « Créer avec l'IA » (menu de l'administrateur) tire une partition de 
 
 Sur ordinateur, une capture d'écran se colle directement dans la page avec **Ctrl+V** (⌘V sur Mac), hors d'un champ de texte, ou avec le bouton « Coller une capture » quand le navigateur l'autorise ; des fichiers peuvent aussi être glissés sur la zone des photos. Les photos sont réduites dans le navigateur (2000 pixels, JPEG) et envoyées dans l'ordre de la liste (▲▼ pour réordonner, ✕ pour retirer). La génération tourne en arrière-plan, 8 minutes au plus. La page affiche les étapes (lectures, recherches), le nombre de jetons consommés et le coût, mis à jour après chaque appel au modèle. Si l'IA part dans une mauvaise direction, **« Arrêter l'IA »** l'interrompt : le formulaire reste rempli (photos comprises), il suffit de préciser la consigne et de relancer ; sans JavaScript, « Préciser la consigne et relancer » reprend les champs de texte. À la fin, la partition s'ouvre dans l'éditeur, avec les remarques de l'IA, les sources consultées et le coût. **Rien n'est enregistré avant « Enregistrer »**. Les générations récentes de la session restent accessibles une heure depuis la page.
 
-**Modèle** : une liste déroulante propose un modèle gratuit et quelques modèles bon marché, retenus après essai sur une partition photographiée, avec leur prix par million de jetons (lus / produits). Les prix sont relus chez OpenRouter toutes les 12 heures. Le dernier modèle choisi est mémorisé dans le navigateur ; seuls les modèles de la liste sont acceptés par le serveur.
+**Modèle** : une liste déroulante propose les modèles de la liste commune (la même que pour la retouche, ci-dessous), avec leur prix annoncé par million de jetons (lus / produits). Les prix sont relus chez OpenRouter toutes les 12 heures. Le dernier modèle choisi est mémorisé dans le navigateur ; seuls les modèles de la liste sont acceptés par le serveur.
 
-| Modèle | Essai (2 photos) | Usage |
+| Modèle | Identifiant OpenRouter | Prix annoncé (lus / produits, par million de jetons) |
 |---|---|---|
-| Modèle gratuit (`openrouter/free`) | 40 s, gratuit, une erreur d'accord | OpenRouter choisit un modèle gratuit disponible ; parfois saturé |
-| DeepSeek V4.1 Flash (par défaut) | 20 s, 0,01 $ (avec une recherche) | le moins cher des payants |
-| Gemini 3.1 Flash Lite | 6 s, 0,004 $ | photos et PDF, le plus rapide |
-| Gemini 3.8 Flash | 8 s, 0,007 $ | le plus précis |
-| Claude Haiku 5.5 | 45 s, 0,018 $ | très fiable, plus lent |
-| GPT Luna (`~openai/gpt-luna-latest`) | non essayé | petit modèle d'OpenAI, dernière version |
-| Claude Sonnet 5.5 | non essayé | plus puissant, environ 20 fois le prix de DeepSeek |
-| GPT Sol (`~openai/gpt-sol-latest`) | non essayé | plus puissant, environ 20 fois le prix de DeepSeek |
+| Modèle gratuit | `openrouter/free` | gratuit |
+| DeepSeek V4.1 Flash (par défaut à la création) | `deepseek/deepseek-v4.1-flash` | 0,05 $ / 0,48 $ |
+| Qwen4 Max | `qwen/qwen4-max` | 1,425 $ / 4,275 $ |
+| Kimi Pro (dernière version) | `~moonshotai/kimi-pro-latest` | 0,24 $ / 8,152 $ |
+| GLM 5.4 | `z-ai/glm-5.4` | 1,40 $ / 4,40 $ |
+| GPT Luna (dernière version) | `~openai/gpt-luna-latest` | 0,10 $ / 0,50 $ |
+| GPT Sol (dernière version) | `~openai/gpt-sol-latest` | 2 $ / 10 $ |
+| Claude Sonnet 5.5 | `anthropic/claude-sonnet-5.5` | 2 $ / 10 $ |
+
+La liste est dans `internal/ia/models.go` (`catalog`) ; prix de décembre 2026.
 
 Configuration, dans le même `.env` que le mot de passe (une variable d'environnement du même nom est prioritaire) :
 
@@ -137,7 +139,7 @@ OPENROUTER_REASONING=''                           # facultatif : off, low, mediu
 ```
 
 - **Réflexion** : par défaut, le modèle réfléchit (`low`) quand la demande contient une photo ou un PDF (sans cela, il invente des lignes), et répond directement pour un lien ou un texte, déjà structurés.
-- **Coûts** constatés : voir le tableau ; une recherche sur internet coûte environ 0,008 $, même avec le modèle gratuit (6 au plus par génération, et 8 pages lues). Une limite de dépense peut être fixée sur la clé, dans OpenRouter.
+- **Coûts** : selon le modèle (tableau ci-dessus) ; une recherche sur internet coûte environ 0,008 $, même avec le modèle gratuit (6 au plus par génération, et 8 pages lues). Une limite de dépense peut être fixée sur la clé, dans OpenRouter.
 - **PDF** : son texte est extrait par OpenRouter, qui perd l'alignement des accords au-dessus des paroles : leur position est approximative. Une photo ou une capture des pages donne un meilleur placement.
 - **Limites** : 12 photos ou fichiers et 25 Mio par demande, 20 000 caractères de texte collé, 2 générations simultanées.
 - **Confidentialité** : les sources sont envoyées à OpenRouter et au fournisseur du modèle. La clé n'est jamais envoyée au navigateur ni écrite dans le journal, qui ne contient pas non plus le contenu des sources : seulement la durée, le coût et le nombre d'appels de chaque génération.
@@ -154,16 +156,7 @@ Dans l'éditeur d'une chanson (modification comme création), le champ **« Reto
 - **Ligne visée** : la ligne du curseur, ou de l'accord sélectionné, est jointe à la demande (pastille « Ligne 12 × », × pour la retirer). « Enlève les Lam ici » suffit donc.
 - **Fonctionnement** : l'IA reçoit la chanson telle qu'elle est dans l'éditeur, modifications non enregistrées comprises, avec ses numéros de ligne. Elle rend seulement les lignes à remplacer, supprimer ou ajouter. Le serveur les applique et laisse les autres lignes intactes, puis vérifie la partition ; une proposition invalide est renvoyée une fois à l'IA pour correction. Elle n'a ni outil ni recherche sur internet.
 - **Différences** : la proposition s'affiche avant d'être appliquée. Les lignes retirées (−) et ajoutées (+) sont numérotées, les accords et mots changés sont mis en évidence, les parties inchangées sont repliées. **« Accepter »** met le texte dans l'éditeur, sans enregistrer ; **« Refuser »** ne change rien. Si la chanson a été modifiée pendant l'attente, seul « Refuser » reste possible. Tant que la proposition attend une décision, « Enregistrer » est retenu (sinon l'ancien texte serait enregistré sans elle) ; les deux boutons restent collés au bas de l'écran pendant la lecture d'une longue différence. Une consigne trop vague reçoit une question en retour.
-- **Modèle** : le modèle gratuit d'OpenRouter par défaut, à chaque ouverture de l'éditeur ; DeepSeek V4.1 Flash, GPT Luna et GPT Sol (`~openai/gpt-luna-latest`, `~openai/gpt-sol-latest`, dernières versions d'OpenAI) en option. S'il est saturé, « Réessayer avec DeepSeek » renvoie la même consigne.
-
-Essai sur *Brave Margot* (82 lignes), décembre 2026 (avec une photo de la ligne 9 aux accords changés : DeepSeek et GPT Sol exacts, GPT Luna bons accords mais le premier mal placé) :
-
-| Modèle | Durée | Coût | Qualité |
-|---|---|---|---|
-| Gratuit (`openrouter/free`) | 0,6 à 3,5 s | gratuit | bon sur les consignes simples (accords d'une ligne) ; transposition fausse : relire les différences |
-| DeepSeek V4.1 Flash | 0,6 à 1,5 s | 0,01 à 0,06 centime | exact sur tous les essais, transposition comprise |
-| GPT Luna | 8 à 10 s | 0,03 à 0,04 centime | a supprimé un mot des paroles avec l'accord et perdu un 7 en transposant : relire les différences |
-| GPT Sol | 1,4 à 3,5 s | 0,5 à 0,7 centime | exact sur tous les essais, transposition comprise ; demande une précision sur une consigne vague |
+- **Modèle** : le modèle gratuit d'OpenRouter par défaut, à chaque ouverture de l'éditeur ; les autres modèles de la liste commune (voir « Création par l'IA ») en option, avec leur prix annoncé. S'il est saturé, « Réessayer avec DeepSeek » renvoie la même consigne.
 
 - **Limites** : 64 Kio de texte, consigne de 500 caractères, 4 images (8 Mio chacune, 20 Mio par demande), 2 retouches simultanées, 2 minutes au plus.
 - **Confidentialité** : la chanson, la consigne et les images sont envoyées à OpenRouter et au fournisseur du modèle, qui peut les conserver dans le cas du modèle gratuit. Le journal note seulement le modèle, la durée, les jetons, le coût et l'issue : jamais la consigne, le texte ni la clé.

@@ -23,18 +23,12 @@ import (
 // modèle gratuit, chargé de rendre la chanson entière, en abîmait la moitié).
 // L'éditeur montre le résultat en différences avant de l'appliquer.
 
-// Modèles proposés pour la retouche : le gratuit par défaut, DeepSeek en
-// option, puis les deux GPT d'OpenAI (dernières versions).
+// Modèles de la retouche : ceux de la liste commune (catalog), le gratuit
+// par défaut, DeepSeek en second (proposé quand le gratuit est saturé).
 const (
 	FreeModel  = "openrouter/free"
 	CheapModel = "deepseek/deepseek-v4.1-flash"
-	LunaModel  = "~openai/gpt-luna-latest"
-	SolModel   = "~openai/gpt-sol-latest"
 )
-
-// RetouchModels liste les modèles acceptés pour la retouche, le défaut en
-// premier et DeepSeek en second (proposé quand le gratuit est saturé).
-var RetouchModels = []string{FreeModel, CheapModel, LunaModel, SolModel}
 
 // RetouchRequest est une demande de retouche.
 type RetouchRequest struct {

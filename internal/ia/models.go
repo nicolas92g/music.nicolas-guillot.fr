@@ -12,13 +12,12 @@ import (
 	"time"
 )
 
-// Model est un modèle proposé dans la liste de la page de création.
+// Model est un modèle proposé, à la création comme à la retouche.
 type Model struct {
 	ID   string
 	Name string
-	Note string // à quoi il sert, en quelques mots
-	// Prix en dollars par million de jetons lus (Input) et produits
-	// (Output) ; lus chez OpenRouter, sinon ceux notés ici.
+	// Prix annoncés, en dollars par million de jetons lus (Input) et
+	// produits (Output) ; lus chez OpenRouter, sinon ceux notés ici.
 	Input, Output float64
 	Default       bool // modèle de la configuration (OPENROUTER_MODEL)
 }
@@ -26,23 +25,29 @@ type Model struct {
 // Free indique un modèle gratuit.
 func (m Model) Free() bool { return m.Input == 0 && m.Output == 0 }
 
-// catalog : modèles qui lisent les images et appellent des outils, choisis
-// pour la tâche et bon marché, après essai sur une partition photographiée
-// (2 pages, décembre 2026). Les prix notés servent tant que ceux d'OpenRouter
-// n'ont pas été lus. Écartés à l'essai : Gemma 4 gratuit (saturé), Nemotron
-// gratuit (trop lent), Qwen 3.8 Flash et GPT-6 Luna (accords mal lus) ; les
-// trois derniers ont été ajoutés ensuite à la demande, sans essai.
+// catalog : la liste des modèles, commune à la création et à la retouche.
+// Tous lisent les images et appellent des outils. Le gratuit d'abord (défaut
+// de la retouche), DeepSeek ensuite (proposé quand le gratuit est saturé).
+// Les prix notés servent tant que ceux d'OpenRouter n'ont pas été lus ; les
+// « latest » suivent la dernière version du modèle.
 var catalog = []Model{
-	{ID: "openrouter/free", Name: "Modèle gratuit", Note: "Gratuit : OpenRouter choisit un modèle gratuit disponible. Plus lent (40 s constatés), qualité variable, refusé quand les modèles gratuits sont saturés ; les sources peuvent être conservées par le fournisseur. Les recherches sur internet restent payantes."},
-	{ID: "deepseek/deepseek-v4.1-flash", Name: "DeepSeek V4.1 Flash", Note: "Le moins cher des modèles payants, exact sur des photos nettes et sur les liens (environ 1 centime avec une recherche sur internet).", Input: 0.05, Output: 0.48},
-	{ID: "google/gemini-3.1-flash-lite", Name: "Gemini 3.1 Flash Lite", Note: "Très bonne lecture des photos et des PDF, et le plus rapide (moins de 10 s, environ 0,5 centime constaté).", Input: 0.25, Output: 1.50},
-	{ID: "google/gemini-3.8-flash", Name: "Gemini 3.8 Flash", Note: "Le plus précis, pour les photos difficiles ou manuscrites (environ 1 centime constaté).", Input: 0.825, Output: 4.125},
-	{ID: "anthropic/claude-haiku-5.5", Name: "Claude Haiku 5.5", Note: "Très fiable sur le format et les consignes, mais plus lent (45 s et 2 centimes constatés).", Input: 0.10, Output: 0.50},
-	// Ajoutés à la demande, sans essai : les « latest » suivent la dernière
-	// version d'OpenAI (prix relus chez OpenRouter).
-	{ID: "~openai/gpt-luna-latest", Name: "GPT Luna (dernière version)", Note: "Petit modèle rapide d'OpenAI, non essayé ici (sa version GPT-6 avait mal lu un accord, pour environ 4 centimes).", Input: 0.10, Output: 0.50},
-	{ID: "anthropic/claude-sonnet-5.5", Name: "Claude Sonnet 5.5", Note: "Modèle plus puissant d'Anthropic, non essayé ici : nettement plus cher (environ 20 fois DeepSeek).", Input: 2, Output: 10},
-	{ID: "~openai/gpt-sol-latest", Name: "GPT Sol (dernière version)", Note: "Modèle plus puissant d'OpenAI, non essayé ici : nettement plus cher (environ 20 fois DeepSeek).", Input: 2, Output: 10},
+	{ID: FreeModel, Name: "Modèle gratuit"},
+	{ID: CheapModel, Name: "DeepSeek V4.1 Flash", Input: 0.05, Output: 0.48},
+	{ID: "qwen/qwen4-max", Name: "Qwen4 Max", Input: 1.425, Output: 4.275},
+	{ID: "~moonshotai/kimi-pro-latest", Name: "Kimi Pro (dernière version)", Input: 0.24, Output: 8.152},
+	{ID: "z-ai/glm-5.4", Name: "GLM 5.4", Input: 1.4, Output: 4.4},
+	{ID: "~openai/gpt-luna-latest", Name: "GPT Luna (dernière version)", Input: 0.10, Output: 0.50},
+	{ID: "~openai/gpt-sol-latest", Name: "GPT Sol (dernière version)", Input: 2, Output: 10},
+	{ID: "anthropic/claude-sonnet-5.5", Name: "Claude Sonnet 5.5", Input: 2, Output: 10},
+}
+
+// CatalogIDs renvoie les identifiants de la liste commune, dans l'ordre.
+func CatalogIDs() []string {
+	ids := make([]string, len(catalog))
+	for i, m := range catalog {
+		ids[i] = m.ID
+	}
+	return ids
 }
 
 // pricesTTL : durée de validité des prix lus chez OpenRouter.
@@ -89,7 +94,7 @@ func (ms *Models) List() []Model {
 		out = append(out, m)
 	}
 	if !found {
-		out = append([]Model{{ID: ms.cfg.Model, Name: ms.cfg.Model, Note: "Modèle choisi dans la configuration du serveur (OPENROUTER_MODEL).", Input: -1, Output: -1, Default: true}}, out...)
+		out = append([]Model{{ID: ms.cfg.Model, Name: ms.cfg.Model, Input: -1, Output: -1, Default: true}}, out...)
 	}
 	for i := range out {
 		if p, ok := prices[out[i].ID]; ok {

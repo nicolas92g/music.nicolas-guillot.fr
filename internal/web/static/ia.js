@@ -57,7 +57,6 @@ function init(form) {
   const csrf = form.querySelector("input[name=csrf]").value;
   const usage = form.querySelector(".ia-usage");
   const model = form.querySelector(".ia-model");
-  const modelNote = form.querySelector(".ia-model-note");
   const consigne = form.elements.consigne;
 
   form.classList.add("ia-js");
@@ -210,9 +209,7 @@ function init(form) {
     const saved = localStorage.getItem(MODEL_KEY);
     // Une relance garde le modèle de la génération reprise.
     if (saved && !document.querySelector(".ia-retry") && [...model.options].some((o) => o.value === saved)) model.value = saved;
-    const note = () => { modelNote.textContent = model.selectedOptions[0]?.dataset.note || ""; };
-    model.addEventListener("change", () => { localStorage.setItem(MODEL_KEY, model.value); note(); });
-    note();
+    model.addEventListener("change", () => { localStorage.setItem(MODEL_KEY, model.value); });
   }
 
   // --- Envoi et suivi ---

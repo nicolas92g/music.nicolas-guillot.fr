@@ -619,8 +619,6 @@ form.ia-form .ia-go button.primary:disabled { opacity: .7; cursor: progress; }
 .ia-privacy { font-size: .8rem; color: var(--muted); }
 form.ia-form > label small { font-size: .8rem; }
 form.ia-form select { text-overflow: ellipsis; }
-.ia-model-note { font-size: .85rem; color: var(--muted); margin: 0; }
-.ia-model-note:empty { display: none; }
 .ia-usage { font-size: .85rem; color: var(--muted); margin: .35rem 0 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .ia-retry { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: .45rem .9rem; border-radius: 0 6px 6px 0; }
 form.ia-form .ia-go button.ia-cancel { border-color: #c0392b; color: #c0392b; }

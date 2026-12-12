@@ -32,32 +32,30 @@ const (
 	retouchUpload        = 2 * time.Minute
 )
 
-// retouchModel est un modèle proposé dans le choix de l'éditeur.
+// retouchModel est un modèle proposé dans le choix de l'éditeur, avec son
+// prix annoncé par million de jetons (lus / produits).
 type retouchModel struct {
-	ID, Name, Note string
+	ID, Name, Price string
 }
 
-// retouchModels : les modèles de la retouche, avec leur coût indicatif pour
-// une chanson typique (2 000 jetons lus, 400 produits : seules les lignes
-// modifiées sont rendues), d'après les prix à jour.
+// retouchModels : les modèles de la liste commune (ia.CatalogIDs), dans
+// l'ordre, avec leurs prix à jour.
 func (s *Server) retouchModels() []retouchModel {
 	if !s.iaEnabled() {
 		return nil
 	}
-	prices := map[string]ia.Model{}
+	known := map[string]ia.Model{}
 	for _, m := range s.iaModels.List() {
-		prices[m.ID] = m
+		known[m.ID] = m
 	}
-	out := make([]retouchModel, 0, len(ia.RetouchModels))
-	for _, id := range ia.RetouchModels {
-		m := prices[id]
-		// « GPT Sol (dernière version) (environ 1 centime…) » : nom court.
-		rm := retouchModel{ID: id, Name: strings.TrimSuffix(m.Name, " (dernière version)")}
-		if id == ia.FreeModel {
-			rm.Name, rm.Note = "Gratuit", "gratuit, plus lent ; le texte peut être conservé par le fournisseur"
-		} else if m.Input >= 0 && m.Output >= 0 {
-			cents := (2000*m.Input + 400*m.Output) / 1e6 * 100
-			rm.Note = fmt.Sprintf("environ %s centime par retouche", strings.Replace(strconv.FormatFloat(cents, 'g', 1, 64), ".", ",", 1))
+	ids := ia.CatalogIDs()
+	out := make([]retouchModel, 0, len(ids))
+	for _, id := range ids {
+		m := known[id]
+		// Nom court dans un choix étroit : « GPT Sol », sans « (dernière version) ».
+		rm := retouchModel{ID: id, Name: strings.TrimSuffix(m.Name, " (dernière version)"), Price: "gratuit"}
+		if !m.Free() {
+			rm.Price = price(m.Input) + " / " + price(m.Output)
 		}
 		if rm.Name == "" {
 			rm.Name = id
@@ -129,7 +127,7 @@ func (s *Server) handleRetouch(w http.ResponseWriter, r *http.Request) {
 	case !ia.RetouchInstructionOK(instr, retouchMaxInstr) && !(instr == "" && len(images) > 0):
 		fail(http.StatusBadRequest, fmt.Sprintf("Écrivez une consigne (%d caractères au plus).", retouchMaxInstr))
 		return
-	case !slices.Contains(ia.RetouchModels, model):
+	case !slices.Contains(ia.CatalogIDs(), model):
 		fail(http.StatusBadRequest, "Modèle non proposé pour la retouche.")
 		return
 	}

@@ -160,7 +160,7 @@ func TestIAMenuEtAcces(t *testing.T) {
 	mustContain(t, body, `<a href="/ia">Créer avec l'IA</a>`)
 	page := e.do("GET", "/ia", cookie, nil).Body.String()
 	mustContain(t, page, `enctype="multipart/form-data"`, `capture="environment"`, `name="lien"`, "OpenRouter",
-		`<option value="test/modele" data-note="Modèle choisi dans la configuration`, "(par défaut)", "Modèle gratuit — gratuit",
+		`<option value="test/modele" selected>test/modele — `, "(par défaut)", "Modèle gratuit — gratuit",
 		"DeepSeek V4.1 Flash — 0,05 $ / 0,48 $", "Arrêter l'IA")
 	// Les prix d'OpenRouter, lus en arrière-plan, remplacent ceux notés.
 	deadline := time.Now().Add(2 * time.Second)
@@ -281,25 +281,25 @@ func TestIASansJavaScriptEtAnnulation(t *testing.T) {
 func TestIAChoixDuModele(t *testing.T) {
 	e, f := newIAEnv(t, iaKey)
 	cookie, csrf := e.login()
-	rec := e.postIA(cookie, map[string]string{"csrf": csrf, "texte": "x", "modele": "google/gemini-3.1-flash-lite"}, []piece{{"p.png", png}}, true)
+	rec := e.postIA(cookie, map[string]string{"csrf": csrf, "texte": "x", "modele": "qwen/qwen4-max"}, []piece{{"p.png", png}}, true)
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("envoi : %d %s", rec.Code, rec.Body)
 	}
 	var created struct{ ID string }
 	json.Unmarshal(rec.Body.Bytes(), &created)
-	if snap := e.waitJob(cookie, created.ID); snap.Model != "google/gemini-3.1-flash-lite" {
+	if snap := e.waitJob(cookie, created.ID); snap.Model != "qwen/qwen4-max" {
 		t.Errorf("modèle de la tâche : %q", snap.Model)
 	}
 	f.mu.Lock()
 	sent := f.bodies[0]
 	f.mu.Unlock()
-	if !strings.Contains(sent, `"model":"google/gemini-3.1-flash-lite"`) {
+	if !strings.Contains(sent, `"model":"qwen/qwen4-max"`) {
 		t.Errorf("modèle envoyé : %.200s", sent)
 	}
 	// La relance garde le modèle et rappelle les pièces à rajouter.
 	form := e.do("GET", "/ia?reprendre="+created.ID, cookie, nil).Body.String()
-	mustContain(t, form, `<option value="google/gemini-3.1-flash-lite" data-note=`, "Ajoutez à nouveau la photo ou le fichier")
-	opt := form[strings.Index(form, `value="google/gemini-3.1-flash-lite"`):]
+	mustContain(t, form, `<option value="qwen/qwen4-max" selected>`, "Ajoutez à nouveau la photo ou le fichier")
+	opt := form[strings.Index(form, `value="qwen/qwen4-max"`):]
 	if opt = opt[:strings.Index(opt, ">")]; !strings.HasSuffix(opt, " selected") {
 		t.Error("modèle non sélectionné")
 	}

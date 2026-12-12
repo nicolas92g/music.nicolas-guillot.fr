@@ -43,10 +43,9 @@ OPENROUTER_MODEL=deepseek/deepseek-v4.1-flash</pre>
   <label for="ia-modele">Modèle d'IA <small>(prix par million de jetons : lus / produits)</small></label>
   <select id="ia-modele" name="modele" class="ia-model">
     {{- range .Models}}
-    <option value="{{.ID}}" data-note="{{.Note}}"{{if eq .ID $.Model}} selected{{end}}>{{.Name}} — {{if .Free}}gratuit{{else}}{{price .Input}} / {{price .Output}}{{end}}{{if .Default}} (par défaut){{end}}</option>
+    <option value="{{.ID}}"{{if eq .ID $.Model}} selected{{end}}>{{.Name}} — {{if .Free}}gratuit{{else}}{{price .Input}} / {{price .Output}}{{end}}{{if .Default}} (par défaut){{end}}</option>
     {{- end}}
   </select>
-  <p class="ia-model-note">{{range .Models}}{{if eq .ID $.Model}}{{.Note}}{{end}}{{end}}</p>
   <div class="ia-go">
     <button type="submit" class="primary">Créer la partition</button>
     <button type="button" class="ia-cancel" hidden>■ Arrêter l'IA</button>

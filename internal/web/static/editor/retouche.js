@@ -30,7 +30,7 @@ const MAX_IMAGES = 4;
 export function initRetouche({ h, place, currentText, apply, currentLine, csrf }) {
   const list = document.getElementById("retouche-modeles");
   if (!list) return null;
-  const models = [...list.querySelectorAll("option")].map((o) => ({ id: o.value, name: o.label, note: o.dataset.note || "" }));
+  const models = [...list.querySelectorAll("option")].map((o) => ({ id: o.value, name: o.label, price: o.dataset.prix || "" }));
   if (models.length === 0) return null;
   const free = models[0];
   const paid = models[1] || null;
@@ -50,8 +50,10 @@ export function initRetouche({ h, place, currentText, apply, currentLine, csrf }
   const photo = h("button", { class: "rt-photo", title: "Joindre une photo ou une image (ou collez une capture avec Ctrl+V)",
     "aria-label": "Joindre une photo ou une image", onclick: () => picker.click() }, "📷");
   const thumbs = h("div", { class: "rt-imgs", hidden: true });
-  const select = h("select", { class: "rt-model", "aria-label": "Modèle d'IA" },
-    models.map((m) => h("option", { value: m.id, title: m.note }, m.note && m !== free ? `${m.name} (${m.note})` : m.name)));
+  // Prix annoncé par million de jetons : lus / produits.
+  const select = h("select", { class: "rt-model", "aria-label": "Modèle d'IA (prix par million de jetons : lus / produits)",
+    title: "Prix par million de jetons : lus / produits" },
+    models.map((m) => h("option", { value: m.id }, m.price ? `${m.name} — ${m.price}` : m.name)));
   const lineLabel = h("span");
   const lineChip = h("span", { class: "rt-line", hidden: true }, lineLabel,
     h("button", { class: "rt-x", "aria-label": "Ne plus viser cette ligne", title: "Ne plus viser cette ligne",
