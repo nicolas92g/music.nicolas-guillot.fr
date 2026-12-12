@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -25,18 +26,18 @@ type Model struct {
 // Free indique un modèle gratuit.
 func (m Model) Free() bool { return m.Input == 0 && m.Output == 0 }
 
-// catalog : la liste des modèles, commune à la création et à la retouche.
-// Tous lisent les images et appellent des outils. Le gratuit d'abord (défaut
-// de la retouche), DeepSeek ensuite (proposé quand le gratuit est saturé).
+// catalog : la liste des modèles, commune à la création et à la retouche,
+// affichée par prix des jetons lus croissant (List). Tous lisent les images
+// et appellent des outils.
 // Les prix notés servent tant que ceux d'OpenRouter n'ont pas été lus ; les
 // « latest » suivent la dernière version du modèle.
 var catalog = []Model{
 	{ID: FreeModel, Name: "Modèle gratuit"},
 	{ID: CheapModel, Name: "DeepSeek V4.1 Flash", Input: 0.05, Output: 0.48},
-	{ID: "qwen/qwen4-max", Name: "Qwen4 Max", Input: 1.425, Output: 4.275},
+	{ID: "~openai/gpt-luna-latest", Name: "GPT Luna (dernière version)", Input: 0.10, Output: 0.50},
 	{ID: "~moonshotai/kimi-pro-latest", Name: "Kimi Pro (dernière version)", Input: 0.24, Output: 8.152},
 	{ID: "z-ai/glm-5.4", Name: "GLM 5.4", Input: 1.4, Output: 4.4},
-	{ID: "~openai/gpt-luna-latest", Name: "GPT Luna (dernière version)", Input: 0.10, Output: 0.50},
+	{ID: "qwen/qwen4-max", Name: "Qwen4 Max", Input: 1.425, Output: 4.275},
 	{ID: "~openai/gpt-sol-latest", Name: "GPT Sol (dernière version)", Input: 2, Output: 10},
 	{ID: "anthropic/claude-sonnet-5.5", Name: "Claude Sonnet 5.5", Input: 2, Output: 10},
 }
@@ -101,6 +102,17 @@ func (ms *Models) List() []Model {
 			out[i].Input, out[i].Output = p[0], p[1]
 		}
 	}
+	// Par prix des jetons lus croissant (prix à jour) ; le modèle de la
+	// configuration hors liste, au prix inconnu, reste en tête.
+	slices.SortStableFunc(out, func(a, b Model) int {
+		switch {
+		case a.Input < b.Input:
+			return -1
+		case a.Input > b.Input:
+			return 1
+		}
+		return 0
+	})
 	return out
 }
 

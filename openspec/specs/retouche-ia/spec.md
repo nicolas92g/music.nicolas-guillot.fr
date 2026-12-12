@@ -40,7 +40,7 @@ Quand le curseur est dans une ligne de l'onglet texte, ou qu'une ligne de parole
 - **THEN** la demande ne désigne aucune ligne, et la proposition peut porter sur toute la chanson
 
 ### Requirement: Choix du modèle
-La retouche SHALL utiliser par défaut le modèle gratuit d'OpenRouter. Un choix près du champ MUST proposer les autres modèles de la liste commune à la création et à la retouche (DeepSeek en second), chacun avec son seul prix annoncé par million de jetons (lus / produits). Le choix MUST valoir jusqu'au départ de la page. Chaque nouvelle ouverture de l'éditeur MUST repartir du modèle gratuit.
+La retouche SHALL utiliser par défaut le modèle gratuit d'OpenRouter. Un choix près du champ MUST proposer les autres modèles de la liste commune à la création et à la retouche triés par prix des jetons lus croissant, chacun avec son seul prix annoncé par million de jetons (lus / produits). « Réessayer avec DeepSeek » MUST viser DeepSeek quelle que soit sa place. Le choix MUST valoir jusqu'au départ de la page. Chaque nouvelle ouverture de l'éditeur MUST repartir du modèle gratuit.
 
 #### Scenario: Par défaut
 - **WHEN** l'administrateur ouvre l'éditeur et envoie une consigne sans toucher au choix du modèle

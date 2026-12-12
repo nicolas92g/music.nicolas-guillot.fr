@@ -115,16 +115,16 @@ La page « Créer avec l'IA » (menu de l'administrateur) tire une partition de 
 
 Sur ordinateur, une capture d'écran se colle directement dans la page avec **Ctrl+V** (⌘V sur Mac), hors d'un champ de texte, ou avec le bouton « Coller une capture » quand le navigateur l'autorise ; des fichiers peuvent aussi être glissés sur la zone des photos. Les photos sont réduites dans le navigateur (2000 pixels, JPEG) et envoyées dans l'ordre de la liste (▲▼ pour réordonner, ✕ pour retirer). La génération tourne en arrière-plan, 8 minutes au plus. La page affiche les étapes (lectures, recherches), le nombre de jetons consommés et le coût, mis à jour après chaque appel au modèle. Si l'IA part dans une mauvaise direction, **« Arrêter l'IA »** l'interrompt : le formulaire reste rempli (photos comprises), il suffit de préciser la consigne et de relancer ; sans JavaScript, « Préciser la consigne et relancer » reprend les champs de texte. À la fin, la partition s'ouvre dans l'éditeur, avec les remarques de l'IA, les sources consultées et le coût. **Rien n'est enregistré avant « Enregistrer »**. Les générations récentes de la session restent accessibles une heure depuis la page.
 
-**Modèle** : une liste déroulante propose les modèles de la liste commune (la même que pour la retouche, ci-dessous), avec leur prix annoncé par million de jetons (lus / produits). Les prix sont relus chez OpenRouter toutes les 12 heures. Le dernier modèle choisi est mémorisé dans le navigateur ; seuls les modèles de la liste sont acceptés par le serveur.
+**Modèle** : une liste déroulante propose les modèles de la liste commune (la même que pour la retouche, ci-dessous), avec leur prix annoncé par million de jetons (lus / produits), du moins cher au plus cher en jetons lus. Les prix sont relus chez OpenRouter toutes les 12 heures. Le dernier modèle choisi est mémorisé dans le navigateur ; seuls les modèles de la liste sont acceptés par le serveur.
 
 | Modèle | Identifiant OpenRouter | Prix annoncé (lus / produits, par million de jetons) |
 |---|---|---|
 | Modèle gratuit | `openrouter/free` | gratuit |
 | DeepSeek V4.1 Flash (par défaut à la création) | `deepseek/deepseek-v4.1-flash` | 0,05 $ / 0,48 $ |
-| Qwen4 Max | `qwen/qwen4-max` | 1,425 $ / 4,275 $ |
+| GPT Luna (dernière version) | `~openai/gpt-luna-latest` | 0,10 $ / 0,50 $ |
 | Kimi Pro (dernière version) | `~moonshotai/kimi-pro-latest` | 0,24 $ / 8,152 $ |
 | GLM 5.4 | `z-ai/glm-5.4` | 1,40 $ / 4,40 $ |
-| GPT Luna (dernière version) | `~openai/gpt-luna-latest` | 0,10 $ / 0,50 $ |
+| Qwen4 Max | `qwen/qwen4-max` | 1,425 $ / 4,275 $ |
 | GPT Sol (dernière version) | `~openai/gpt-sol-latest` | 2 $ / 10 $ |
 | Claude Sonnet 5.5 | `anthropic/claude-sonnet-5.5` | 2 $ / 10 $ |
 

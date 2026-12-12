@@ -36,24 +36,25 @@ const (
 // prix annoncé par million de jetons (lus / produits).
 type retouchModel struct {
 	ID, Name, Price string
+	Fallback        bool // proposé quand le gratuit est saturé (DeepSeek)
 }
 
 // retouchModels : les modèles de la liste commune (ia.CatalogIDs), dans
-// l'ordre, avec leurs prix à jour.
+// l'ordre de la création (prix des jetons lus croissant), avec leurs prix à
+// jour. Le gratuit (défaut) est le moins cher, donc le premier.
 func (s *Server) retouchModels() []retouchModel {
 	if !s.iaEnabled() {
 		return nil
 	}
-	known := map[string]ia.Model{}
-	for _, m := range s.iaModels.List() {
-		known[m.ID] = m
-	}
 	ids := ia.CatalogIDs()
 	out := make([]retouchModel, 0, len(ids))
-	for _, id := range ids {
-		m := known[id]
+	for _, m := range s.iaModels.List() {
+		id := m.ID
+		if !slices.Contains(ids, id) {
+			continue // modèle de la configuration hors liste : création seulement
+		}
 		// Nom court dans un choix étroit : « GPT Sol », sans « (dernière version) ».
-		rm := retouchModel{ID: id, Name: strings.TrimSuffix(m.Name, " (dernière version)"), Price: "gratuit"}
+		rm := retouchModel{ID: id, Name: strings.TrimSuffix(m.Name, " (dernière version)"), Price: "gratuit", Fallback: id == ia.CheapModel}
 		if !m.Free() {
 			rm.Price = price(m.Input) + " / " + price(m.Output)
 		}

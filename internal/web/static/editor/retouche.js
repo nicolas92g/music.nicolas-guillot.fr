@@ -30,10 +30,10 @@ const MAX_IMAGES = 4;
 export function initRetouche({ h, place, currentText, apply, currentLine, csrf }) {
   const list = document.getElementById("retouche-modeles");
   if (!list) return null;
-  const models = [...list.querySelectorAll("option")].map((o) => ({ id: o.value, name: o.label, price: o.dataset.prix || "" }));
+  const models = [...list.querySelectorAll("option")].map((o) => ({ id: o.value, name: o.label, price: o.dataset.prix || "", fallback: "secours" in o.dataset }));
   if (models.length === 0) return null;
   const free = models[0];
-  const paid = models[1] || null;
+  const paid = models.find((m) => m.fallback) || null; // proposé si le gratuit est saturé
 
   let target = null; // ligne visée
   let ctrl = null; // demande en cours

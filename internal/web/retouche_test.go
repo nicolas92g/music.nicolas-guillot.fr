@@ -256,8 +256,12 @@ func TestRetoucheDansEditeur(t *testing.T) {
 	page := e.do("GET", "/nouvelle", cookie, nil).Body.String()
 	mustContain(t, page, `<datalist id="retouche-modeles">`,
 		`<option value="openrouter/free" label="Modèle gratuit" data-prix="gratuit">`,
-		`<option value="deepseek/deepseek-v4.1-flash" label="DeepSeek V4.1 Flash" data-prix="0,05 $ / 0,48 $">`,
+		`<option value="deepseek/deepseek-v4.1-flash" label="DeepSeek V4.1 Flash" data-prix="0,05 $ / 0,48 $" data-secours>`,
 		`<option value="~moonshotai/kimi-pro-latest" label="Kimi Pro" data-prix=`)
+	// Par prix des jetons lus croissant.
+	if i, j, k := strings.Index(page, `"openrouter/free"`), strings.Index(page, `"~openai/gpt-luna-latest"`), strings.Index(page, `"qwen/qwen4-max"`); !(i < j && j < k) {
+		t.Errorf("ordre des modèles : %d %d %d", i, j, k)
+	}
 	for _, gone := range []string{"gemini", "haiku", "centime par retouche"} {
 		if strings.Contains(page, gone) {
 			t.Errorf("la page ne devrait plus contenir %q", gone)
