@@ -69,6 +69,10 @@ function apply(pos) {
   window.scrollTo({ top, behavior: delta < window.innerHeight ? "smooth" : "instant" });
 }
 
+// Début du suivi sans position reçue (aucun pilote n'a encore défilé) :
+// le début de la partition, en haut de l'écran.
+const START = { ligne: 0, part: 0 };
+
 function receive(pos) {
   latest = pos;
   if (role === "suiveur" && paused) return;
@@ -247,7 +251,7 @@ panel.hidden = true;
 
 function setPaused(p) {
   paused = p;
-  if (!p && latest) apply(latest);
+  if (!p) apply(latest || START);
   render();
 }
 
@@ -261,7 +265,7 @@ async function setRole(r) {
   body.dataset.seance = r;
   paused = false;
   if (r === "pilote") sendPosition(true);
-  else if (latest) apply(latest);
+  else apply(latest || START);
   render();
 }
 
@@ -306,3 +310,6 @@ document.body.append(panel, dock);
 connect();
 render();
 wake();
+// Suiveur qui ouvre une chanson : le début de la partition en haut de
+// l'écran, en attendant la position du pilote.
+if (role === "suiveur" && song && anchors.length) requestAnimationFrame(() => { if (!latest) apply(START); });

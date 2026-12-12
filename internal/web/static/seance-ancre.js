@@ -32,11 +32,13 @@ export function readPosition(anchors, scrollTop) {
  * Défilement (scrollTop) qui amène la position en haut de l'écran, ou null
  * sans repère visible. Un repère masqué (accords masqués) est remplacé par
  * le repère visible suivant, pris à son début ; à défaut, le précédent.
- * { ligne: 0, part: 0 } ramène en haut de la page.
+ * { ligne: 0, part: 0 } (pilote en tête de page, ou début du suivi) amène le
+ * début de la partition en haut de l'écran, sans l'en-tête ni ses boutons :
+ * l'intro, les premiers accords et paroles occupent tout l'écran.
  */
 export function targetScroll(anchors, pos) {
   if (anchors.length === 0) return null;
-  if (pos.ligne <= 0 && pos.part <= 0) return 0;
+  if (pos.ligne <= 0 && pos.part <= 0) pos = { ligne: 0, part: 0 };
   const i = Math.min(Math.max(Math.trunc(pos.ligne), 0), anchors.length - 1);
   for (let j = i; j < anchors.length; j++) {
     const a = anchors[j];

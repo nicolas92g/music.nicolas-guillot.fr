@@ -105,9 +105,15 @@ La position transmise SHALL désigner un endroit de la partition : une ligne, et
 
 Le résultat MUST être juste quels que soient la largeur d'écran, la taille de police, la notation, la transposition ou l'affichage des accords de chacun. Si la ligne visée est masquée chez un participant, la ligne visible suivante MUST servir de repère.
 
+Tant que le pilote est en tête de page (en-tête, boutons, avant la première ligne), et quand le suivi commence sans position reçue, le suiveur MUST avoir le début de la partition en haut de son écran, sans l'en-tête ni ses boutons.
+
 #### Scenario: Écrans et réglages différents
 - **WHEN** le pilote, sur un écran large à 100 %, amène en haut de son écran le début du deuxième couplet, alors que le suiveur est sur un téléphone à 80 % en notation américaine
 - **THEN** le début du deuxième couplet est aussi en haut de l'écran du suiveur
+
+#### Scenario: Début de la chanson
+- **WHEN** le pilote est en haut de sa page, ou le suiveur ouvre une chanson, rejoint le pilote ou reprend le suivi
+- **THEN** la première ligne de la partition (intro, premiers accords ou paroles) est en haut de l'écran du suiveur, l'en-tête et ses boutons au-dessus, hors de l'écran
 
 #### Scenario: Accords masqués
 - **WHEN** le pilote amène en haut de son écran une ligne d'accords seuls, alors que le suiveur a masqué les accords

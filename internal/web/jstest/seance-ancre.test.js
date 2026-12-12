@@ -43,8 +43,11 @@ test("même endroit du texte sur deux écrans différents", () => {
   }
 });
 
-test("cible : début de la page et bornes", () => {
-  assert.equal(targetScroll(tel, { ligne: 0, part: 0 }), 0);
+test("cible : début de la partition et bornes", () => {
+  // Début : la première ligne en haut de l'écran, l'en-tête (boutons) au-dessus.
+  assert.equal(targetScroll(tel, { ligne: 0, part: 0 }), 420);
+  assert.equal(targetScroll(pc, readPosition(pc, 0)), 300);
+  assert.equal(targetScroll(layout(heights.tel, 420, [0]), { ligne: 0, part: 0 }), 420); // premier repère masqué : le suivant
   assert.equal(targetScroll(tel, { ligne: 1, part: 0.5 }), 420 + 18 + 25);
   assert.equal(targetScroll(tel, { ligne: 99, part: 0 }), tel[6].top); // partition plus courte : dernier repère
   assert.equal(targetScroll(tel, { ligne: 2, part: 7 }), tel[2].top + tel[2].height);
